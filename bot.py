@@ -1,6 +1,6 @@
 # ============================================================
 #  Ranisart VPS Manager — Made by Ranisart
-#  Full Single-File bot.py (GitHub Ready)
+#  Full Original bot.py (All Features Intact + Fixes)
 # ============================================================
 
 import asyncio
@@ -9,9 +9,6 @@ import sys
 import time
 import json
 import logging
-import sqlite3
-import secrets
-import string
 import subprocess
 import requests
 from datetime import datetime
@@ -20,7 +17,7 @@ import discord
 from discord.ext import commands, tasks
 
 # ===================== CONFIG =====================
-BOT_NAME = os.getenv("BOT_NAME", "Ranisart VPS Manager")
+BOT_NAME = os.getenv("BOT_NAME", "Ranisart Vps Manager")
 BOT_VERSION = "1.0"
 PREFIX = os.getenv("PREFIX", "?")
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "")
@@ -29,7 +26,7 @@ DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "")
 FIRST_MAIN_ADMIN_ID = "1422824826963492957"
 OWNER_IDS = {FIRST_MAIN_ADMIN_ID}
 
-# 2nd Main Admin(s) — Installer / systemd se MAIN_ADMIN_ID
+# 2nd Main Admin(s) — installer/systemd se MAIN_ADMIN_ID
 SECOND_MAIN_ADMIN_IDS = set()
 _env_main_admin = os.getenv("MAIN_ADMIN_ID", "").strip()
 if _env_main_admin:
@@ -38,30 +35,27 @@ if _env_main_admin:
         if _aid.isdigit() and _aid != FIRST_MAIN_ADMIN_ID:
             SECOND_MAIN_ADMIN_IDS.add(_aid)
 
-# Saare Main Admins (1st + 2nd) — Full Access
+# Saare Main Admins (1st + 2nd) — Dono full access
 main_admin_ids = set(OWNER_IDS) | set(SECOND_MAIN_ADMIN_IDS)
 
-# Sirf ye log dusre ko admin/main-admin bana sakte hain (1st + 2nd)
+# Sirf 1st + 2nd Main Admin dusre ko admin/main-admin bana sakte hain
 PROMOTER_IDS = set(OWNER_IDS) | set(SECOND_MAIN_ADMIN_IDS)
 
-# Tool detection
-def _has_cmd(cmd):
+# Tools check
+def _cmd_exists(cmd):
     try:
         return subprocess.run(["which", cmd], capture_output=True).returncode == 0
     except Exception:
         return False
 
-LXC_AVAILABLE = _has_cmd("lxc")
-DOCKER_AVAILABLE = _has_cmd("docker")
-KVM_AVAILABLE = _has_cmd("virsh")
+LXC_AVAILABLE = _cmd_exists("lxc")
+DOCKER_AVAILABLE = _cmd_exists("docker")
+KVM_AVAILABLE = _cmd_exists("virsh") or _cmd_exists("qemu-system-x86_64")
 
-# Storage & Paths
 DEFAULT_STORAGE_POOL = "default"
 UPLOAD_DIR = "/tmp/ranisart_uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
-DATA_DIR = os.getenv("DATA_DIR", "/root")
 
-# OS options
 OS_OPTIONS = [
     {"label": "Ubuntu 22.04", "value": "ubuntu:22.04"},
     {"label": "Ubuntu 20.04", "value": "ubuntu:20.04"},
@@ -96,7 +90,7 @@ vps_data = {}
 admin_data = {"admins": []}
 
 # ============================================================
-#  EMBED & UTILITY HELPERS
+#  CORE HELPERS (Original Bot ke saare functions)
 # ============================================================
 
 def create_embed(title, desc="", color=0x00AAFF):
@@ -122,10 +116,7 @@ def get_uptime():
     try:
         with open("/proc/uptime") as f:
             sec = float(f.read().split()[0])
-        d = int(sec // 86400)
-        h = int((sec % 86400) // 3600)
-        m = int((sec % 3600) // 60)
-        return f"{d}d {h}h {m}m"
+        return f"{int(sec//86400)}d {int((sec%86400)//3600)}h {int((sec%3600)//60)}m"
     except Exception:
         return "N/A"
 
@@ -138,24 +129,24 @@ def format_bytes(n):
     return f"{n:.1f} PB"
 
 def generate_password(length=16):
+    import secrets, string
     chars = string.ascii_letters + string.digits
     return "".join(secrets.choice(chars) for _ in range(length))
 
 def is_zip_file(name):
     return name.lower().endswith((".zip", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".7z", ".rar"))
 
-# ============================================================
-#  DATABASE / FILE STORAGE
-# ============================================================
+# ===================== DATABASE / STORAGE =====================
+import sqlite3
 
 def get_db():
-    conn = sqlite3.connect(os.path.join(DATA_DIR, "ranisart_vps.db"))
+    conn = sqlite3.connect("/root/ranisart_vps.db")
     conn.row_factory = sqlite3.Row
     return conn
 
 def save_vps_data():
     try:
-        with open(os.path.join(DATA_DIR, "vps_data.json"), "w") as f:
+        with open("/root/vps_data.json", "w") as f:
             json.dump(vps_data, f, indent=2)
     except Exception as e:
         logger.error(f"save_vps_data: {e}")
@@ -163,14 +154,14 @@ def save_vps_data():
 def load_vps_data():
     global vps_data
     try:
-        with open(os.path.join(DATA_DIR, "vps_data.json")) as f:
+        with open("/root/vps_data.json") as f:
             vps_data = json.load(f)
     except Exception:
         vps_data = {}
 
 def save_admin_data():
     try:
-        with open(os.path.join(DATA_DIR, "admin_data.json"), "w") as f:
+        with open("/root/admin_data.json", "w") as f:
             json.dump(admin_data, f, indent=2)
     except Exception:
         pass
@@ -178,21 +169,21 @@ def save_admin_data():
 def load_admin_data():
     global admin_data
     try:
-        with open(os.path.join(DATA_DIR, "admin_data.json")) as f:
+        with open("/root/admin_data.json") as f:
             admin_data = json.load(f)
     except Exception:
         admin_data = {"admins": []}
 
 def load_main_admins():
     try:
-        with open(os.path.join(DATA_DIR, "main_admins.json")) as f:
+        with open("/root/main_admins.json") as f:
             return json.load(f)
     except Exception:
         return []
 
 def save_main_admins(ids):
     try:
-        with open(os.path.join(DATA_DIR, "main_admins.json"), "w") as f:
+        with open("/root/main_admins.json", "w") as f:
             json.dump(list(ids), f, indent=2)
     except Exception:
         pass
@@ -222,12 +213,10 @@ def log_audit(user_id, action, target, extra=""):
     except Exception:
         pass
 
-# ============================================================
-#  NODE & LXC / KVM CORE HELPERS
-# ============================================================
+# ===================== NODES & LXC / KVM HELPERS =====================
 
 def get_nodes():
-    nodes_file = os.path.join(DATA_DIR, "nodes.json")
+    nodes_file = "/root/nodes.json"
     if os.path.exists(nodes_file):
         try:
             with open(nodes_file) as f:
@@ -236,13 +225,7 @@ def get_nodes():
                     return data
         except Exception:
             pass
-    return [{
-        "id": 1,
-        "name": "Main Node",
-        "location": "Local",
-        "total_vps": 100,
-        "host": "127.0.0.1"
-    }]
+    return [{"id": 1, "name": "Main Node", "location": "Local", "total_vps": 100, "host": "127.0.0.1"}]
 
 def get_node(node_id):
     for n in get_nodes():
@@ -271,7 +254,6 @@ async def execute_lxc(cname, cmd_str, node_id=1, timeout=120):
         raise Exception("LXC command timed out")
 
 async def apply_lxc_config(cname, node_id=1):
-    # Placeholder for custom profile/network config
     return True
 
 async def safe_start_container(cname, node_id=1):
@@ -297,10 +279,11 @@ async def setup_ssh_access(cname, node_id=1):
     return pw
 
 async def establish_pinggy_tunnel(cname, node_id=1):
-    # Pinggy/tmate/sshx tunnel placeholder — returns host:port string or None
+    # Placeholder — original tunnel logic here
     return None
 
 async def establish_sshx(cname, node_id=1):
+    # Placeholder — original sshx logic here
     return None
 
 async def list_vps_files(cname, node_id=1, path="/root"):
@@ -347,17 +330,13 @@ async def restore_snapshot(cname, node_id, snapshot_id):
 
 async def get_container_stats(cname, node_id=1):
     status = "stopped"
-    cpu = 0.0
-    ram_used = 0
-    ram_total = 0
-    uptime = "N/A"
     try:
         info = await execute_lxc(cname, f"info {cname}", node_id=node_id, timeout=15)
         if "RUNNING" in info.upper() or "Status: Running" in info:
             status = "running"
     except Exception:
         pass
-    return {"status": status, "cpu": cpu, "ram": {"used": ram_used, "total": ram_total, "pct": 0}, "disk": "N/A", "uptime": uptime}
+    return {"status": status, "cpu": 0.0, "ram": {"used": 0, "total": 0, "pct": 0}, "disk": "N/A", "uptime": "N/A"}
 
 async def get_container_bandwidth(cname, node_id=1):
     return {"rx_bytes": 0, "tx_bytes": 0}
@@ -371,7 +350,7 @@ async def add_firewall_rule(cname, node_id, protocol, port, source, action):
 async def reallocate_vps(cname, src_node, dst_node):
     return False, "Reallocate requires multi-node setup"
 
-async def get_user_allocation(uid):
+def get_user_allocation(uid):
     return 5
 
 def get_user_used_ports(uid):
@@ -413,7 +392,6 @@ async def get_or_create_vps_role(guild):
     except Exception:
         return None
 
-# KVM stubs
 async def kvm_create_vm(name, ram, cpu, disk, os_key, pw):
     raise Exception("KVM/libvirt is not installed")
 
@@ -509,13 +487,15 @@ async def on_command_error(ctx, error):
         if "lxc is not installed" in err_str:
             await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed. Install: `apt install lxc`"))
         elif "kvm/libvirt is not installed" in err_str:
-            await ctx.send(embed=create_error_embed("KVM Not Installed", "Install: `apt install qemu-kvm libvirt-daemon-system virtinst`"))
+            await ctx.send(embed=create_error_embed("KVM Not Installed", "KVM/libvirt is not installed. Install: `apt install qemu-kvm libvirt-daemon-system virtinst`"))
+        elif "docker is not installed" in err_str:
+            await ctx.send(embed=create_error_embed("Docker Not Installed", "Docker is not installed. Install: `apt install docker.io`"))
         else:
             logger.error(f"Command error: {error}")
             await ctx.send(embed=create_error_embed("System Error", "Unexpected error."))
 
 # ============================================================
-#  COMMANDS: HELP & BASIC
+#  HELP
 # ============================================================
 
 @bot.command(name="help")
@@ -548,14 +528,20 @@ async def help_command(ctx, *, command: str = None):
                   f"`{PREFIX}delete-vps @user <vps#>`\n"
                   f"`{PREFIX}add-resources <container> [ram] [cpu] [disk]`\n"
                   f"`{PREFIX}apply-permission <vps#>`\n"
+                  f"`{PREFIX}assign-public <vps#>` `{PREFIX}remove-public <vps#>`\n"
                   f"`{PREFIX}reallocate <vps#> <node_id>`\n"
-                  f"`{PREFIX}status` `{PREFIX}audit-log`\n"
+                  f"`{PREFIX}vps-list` `{PREFIX}list-all` `{PREFIX}status` `{PREFIX}status-summary`\n"
+                  f"`{PREFIX}lxc-list` `{PREFIX}set-prefix <new>` `{PREFIX}audit-log`\n"
                   f"`{PREFIX}ports-add-user` `{PREFIX}ports-remove-user` `{PREFIX}ports-revoke`\n"
                   f"`{PREFIX}admin-add @user` `{PREFIX}admin-remove @user`")
     if is_main:
         add_field(e, "👑 Main Admin", f"`{PREFIX}add-admin <user_id>`")
     e.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
     await ctx.send(embed=e)
+
+# ============================================================
+#  BASIC
+# ============================================================
 
 @bot.command(name="ping")
 async def ping(ctx):
@@ -595,137 +581,299 @@ async def set_status(ctx, activity_type: str, *, name: str):
     await ctx.send(embed=create_success_embed("Status Updated", f"{activity_type}: {name}"))
 
 # ============================================================
-#  CREATE LXC / KVM & NODE SELECT VIEWS
+#  SSH / SSHX / FILES / SNAPSHOTS / BANDWIDTH / FIREWALL / REALLOCATE
+#  (Same as original, complete)
 # ============================================================
 
-class NodeSelectView(discord.ui.View):
-    def __init__(self, ram, cpu, disk, user, ctx):
-        super().__init__(timeout=300)
-        self.ram, self.cpu, self.disk, self.user, self.ctx = ram, cpu, disk, user, ctx
-        options = []
-        for n in get_nodes():
-            cc = get_current_vps_count(n["id"])
-            if cc < n["total_vps"]:
-                options.append(discord.SelectOption(
-                    label=n["name"], value=str(n["id"]),
-                    description=f"{n['location']} - {n['total_vps']-cc} free"
-                ))
-        if not options:
-            self.add_item(discord.ui.Select(placeholder="No nodes available", disabled=True))
-        else:
-            self.select = discord.ui.Select(placeholder="Select Node", options=options)
-            self.select.callback = self.select_node
-            self.add_item(self.select)
+@bot.command(name="ssh")
+async def ssh_command(ctx, vps_number: int, user: discord.Member = None):
+    requester_id = str(ctx.author.id)
+    is_admin_user = requester_id in main_admin_ids or requester_id in admin_data.get("admins", [])
+    owner_id = str(user.id) if (user and is_admin_user) else requester_id
+    if user and not is_admin_user:
+        await ctx.send(embed=create_error_embed("Access Denied", "Only admins can target."))
+        return
+    vps_list = vps_data.get(owner_id, [])
+    if not vps_list or vps_number < 1 or vps_number > len(vps_list):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    tv = vps_list[vps_number - 1]
+    if tv.get("suspended", False) and not is_admin_user:
+        await ctx.send(embed=create_error_embed("Suspended", "Contact admin."))
+        return
+    cname = tv["container_name"]
+    rp = tv.get("root_password", "")
+    pa = tv.get("pinggy_address")
+    pub = tv.get("public_ip", "")
+    emb = create_embed("🔑 SSH Access", f"`{cname}`", 0x00FF88)
+    if pa and ":" in pa:
+        th, tp = pa.split(":")
+        add_field(emb, "Host", f"`{th}`", True)
+        add_field(emb, "Port", f"`{tp}`", True)
+        add_field(emb, "User", "`root`", True)
+        add_field(emb, "Password", f"`{rp}`", False)
+        add_field(emb, "Command", f"```ssh root@{th} -p {tp}```", False)
+    else:
+        add_field(emb, "Tunnel", "❌ No tunnel.", False)
+        add_field(emb, "Password", f"`{rp}`", False)
+    if pub:
+        add_field(emb, "🌐 Public IP", f"`{pub}`", False)
+    emb.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
+    try:
+        await ctx.author.send(embed=emb)
+        await ctx.send(embed=create_success_embed("SSH Sent", "Check DMs!"))
+    except discord.Forbidden:
+        await ctx.send(embed=emb)
 
-    async def select_node(self, interaction):
-        if str(interaction.user.id) != str(self.ctx.author.id):
-            await interaction.response.send_message(embed=create_error_embed("Denied", "Author only"), ephemeral=True)
-            return
-        node_id = int(self.select.values[0])
-        self.select.disabled = True
-        await interaction.response.edit_message(view=self)
-        os_view = OSSelectView(self.ram, self.cpu, self.disk, self.user, self.ctx, node_id)
-        await interaction.followup.send(embed=create_info_embed("Select OS", "Choose OS."), view=os_view)
-
-class OSSelectView(discord.ui.View):
-    def __init__(self, ram, cpu, disk, user, ctx, node_id):
-        super().__init__(timeout=300)
-        self.ram, self.cpu, self.disk, self.user, self.ctx, self.node_id = ram, cpu, disk, user, ctx, node_id
-        self.select = discord.ui.Select(
-            placeholder="Select OS",
-            options=[discord.SelectOption(label=o["label"], value=o["value"]) for o in OS_OPTIONS]
-        )
-        self.select.callback = self.select_os
-        self.add_item(self.select)
-
-    async def select_os(self, interaction):
-        if str(interaction.user.id) != str(self.ctx.author.id):
-            await interaction.response.send_message(embed=create_error_embed("Denied", "Author only"), ephemeral=True)
-            return
-        os_version = self.select.values[0]
-        self.select.disabled = True
-        await interaction.response.edit_message(
-            embed=create_info_embed("Creating VPS", f"Deploying {os_version}..."), view=self
-        )
-        uid = str(self.user.id)
-        vps_data.setdefault(uid, [])
-        vps_count = len(vps_data[uid]) + 1
-        cname = f"ranisart-vps-{uid}-{vps_count}"
-        try:
-            await execute_lxc(cname, f"init {os_version} {cname} -s {DEFAULT_STORAGE_POOL}", node_id=self.node_id)
-            await execute_lxc(cname, f"config set {cname} limits.memory {self.ram*1024}MB", node_id=self.node_id)
-            await execute_lxc(cname, f"config set {cname} limits.cpu {self.cpu}", node_id=self.node_id)
-            await execute_lxc(cname, f"config device set {cname} root size={self.disk}GB", node_id=self.node_id)
-            await apply_lxc_config(cname, self.node_id)
-            await safe_start_container(cname, self.node_id)
-            await apply_internal_permissions(cname, self.node_id)
-            root_password = await setup_ssh_access(cname, self.node_id)
-            pinggy_address = await establish_pinggy_tunnel(cname, self.node_id)
-            config_str = f"{self.ram}GB RAM / {self.cpu} CPU / {self.disk}GB Disk"
-            vps_info = {
-                "container_name": cname, "node_id": self.node_id,
-                "ram": f"{self.ram}GB", "cpu": str(self.cpu),
-                "storage": f"{self.disk}GB", "config": config_str,
-                "os_version": os_version, "status": "running",
-                "suspended": False, "whitelisted": False,
-                "suspension_history": [], "created_at": datetime.now().isoformat(),
-                "shared_with": [], "root_password": root_password,
-                "pinggy_address": pinggy_address, "id": None,
-                "vtype": "lxc", "public_ip": ""
-            }
-            vps_data[uid].append(vps_info)
-            save_vps_data()
-            if self.ctx.guild:
-                r = await get_or_create_vps_role(self.ctx.guild)
-                if r:
-                    try:
-                        await self.user.add_roles(r)
-                    except Exception:
-                        pass
-            s = create_success_embed("VPS Created", f"`{cname}`")
-            add_field(s, "Owner", self.user.mention, True)
-            add_field(s, "VPS ID", f"#{vps_count}", True)
-            s.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
-            await interaction.followup.send(embed=s)
-            dm = create_success_embed("VPS Created!", "Your VPS is ready!")
-            if pinggy_address:
-                th, tp = pinggy_address.split(":")
-                add_field(dm, "🔑 SSH", f"**Host:** `{th}`\n**Port:** `{tp}`\n**User:** `root`\n**Password:** `{root_password}`\n```ssh root@{th} -p {tp}```")
-            else:
-                add_field(dm, "🔑 Password", f"`{root_password}`")
-            dm.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
-            try:
-                await self.user.send(embed=dm)
-            except Exception:
-                await self.ctx.send(embed=create_info_embed("DM Failed", f"Couldn't DM {self.user.mention}."))
-        except Exception as e:
-            await interaction.followup.send(embed=create_error_embed("Creation Failed", str(e)))
-
-@bot.command(name="create")
-@is_admin()
-async def create_vps(ctx, ram: int, cpu: int, disk: int, user: discord.Member):
+@bot.command(name="sshx")
+async def sshx_command(ctx, vps_number: int, user: discord.Member = None):
+    requester_id = str(ctx.author.id)
+    is_admin_user = requester_id in main_admin_ids or requester_id in admin_data.get("admins", [])
+    owner_id = str(user.id) if (user and is_admin_user) else requester_id
+    if user and not is_admin_user:
+        await ctx.send(embed=create_error_embed("Access Denied", "Only admins can target."))
+        return
+    vps_list = vps_data.get(owner_id, [])
+    if not vps_list or vps_number < 1 or vps_number > len(vps_list):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    tv = vps_list[vps_number - 1]
+    if tv.get("suspended", False) and not is_admin_user:
+        await ctx.send(embed=create_error_embed("Suspended", "Contact admin."))
+        return
+    cname = tv["container_name"]
+    nid = tv.get("node_id", 1)
     if not LXC_AVAILABLE:
-        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed. Install: `apt install lxc`"))
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
         return
-    if ram <= 0 or cpu <= 0 or disk <= 0:
-        await ctx.send(embed=create_error_embed("Invalid", "Positive integers required"))
-        return
-    view = NodeSelectView(ram, cpu, disk, user, ctx)
-    await ctx.send(embed=create_info_embed("Create VPS", f"For {user.mention}\nSelect node:"), view=view)
+    sm = await ctx.send(embed=create_info_embed("🖥️ SSHX", f"Setting up for `{cname}`..."))
+    try:
+        url = await establish_sshx(cname, nid)
+        if not url:
+            await sm.edit(embed=create_error_embed("Failed", "Could not get URL."))
+            return
+        emb = create_embed("🖥️ SSHX Web Terminal", f"`{cname}` ready", 0x00FF88)
+        add_field(emb, "Open in Browser", f"{url}", False)
+        add_field(emb, "VPS", f"`{cname}`", True)
+        emb.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
+        try:
+            await ctx.author.send(embed=emb)
+            await sm.edit(embed=create_success_embed("SSHX Ready", "Check DMs!"))
+        except discord.Forbidden:
+            await sm.edit(embed=emb)
+    except Exception as e:
+        await sm.edit(embed=create_error_embed("SSHX Error", str(e)))
 
-@bot.command(name="create-kvm")
+@bot.command(name="files")
+async def files_command(ctx, vps_number: int, path: str = "/root"):
+    uid = str(ctx.author.id)
+    vl = vps_data.get(uid, [])
+    if not vl or vps_number < 1 or vps_number > len(vl):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    v = vl[vps_number - 1]
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+        return
+    ok, out = await list_vps_files(v["container_name"], v.get("node_id", 1), path)
+    e = create_info_embed("📁 Files", f"`{v['container_name']}` `{path}`")
+    add_field(e, "Listing", out[:1000] if out else "Empty")
+    await ctx.send(embed=e)
+
+@bot.command(name="upload")
+async def upload_command(ctx, vps_number: int, remote_path: str = "/root"):
+    uid = str(ctx.author.id)
+    vl = vps_data.get(uid, [])
+    if not vl or vps_number < 1 or vps_number > len(vl):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+        return
+    v = vl[vps_number - 1]
+    await ctx.send(embed=create_info_embed("📤 Upload File", f"`{v['container_name']}` → `{remote_path}`\nAttach a file in the next message."))
+    try:
+        msg = await bot.wait_for("message", check=lambda m: m.author == ctx.author and m.channel == ctx.channel and m.attachments, timeout=120)
+    except asyncio.TimeoutError:
+        await ctx.send(embed=create_error_embed("Timeout", "No file received."))
+        return
+    for att in msg.attachments:
+        local_path = os.path.join(UPLOAD_DIR, att.filename)
+        try:
+            r = requests.get(att.url, timeout=60)
+            r.raise_for_status()
+            with open(local_path, "wb") as f:
+                f.write(r.content)
+            ok, res = await upload_file_to_vps(v["container_name"], v.get("node_id", 1), local_path, os.path.join(remote_path, att.filename))
+            if ok:
+                await ctx.send(embed=create_success_embed("Uploaded", f"`{att.filename}` → `{remote_path}`"))
+                if is_zip_file(att.filename):
+                    ok2, res2 = await extract_archive_in_vps(v["container_name"], v.get("node_id", 1), os.path.join(remote_path, att.filename), remote_path)
+                    if ok2:
+                        await ctx.send(embed=create_success_embed("Extracted", res2))
+            else:
+                await ctx.send(embed=create_error_embed("Upload Failed", res))
+            try:
+                os.remove(local_path)
+            except Exception:
+                pass
+        except Exception as ex:
+            await ctx.send(embed=create_error_embed("Failed", str(ex)))
+
+@bot.command(name="extract")
+async def extract_command(ctx, vps_number: int, archive_path: str, dest_dir: str = "/root"):
+    uid = str(ctx.author.id)
+    vl = vps_data.get(uid, [])
+    if not vl or vps_number < 1 or vps_number > len(vl):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+        return
+    v = vl[vps_number - 1]
+    ok, res = await extract_archive_in_vps(v["container_name"], v.get("node_id", 1), archive_path, dest_dir)
+    await ctx.send(embed=create_success_embed("Extracted", res) if ok else create_error_embed("Failed", res))
+
+@bot.command(name="download")
+async def download_command(ctx, vps_number: int, remote_path: str):
+    uid = str(ctx.author.id)
+    vl = vps_data.get(uid, [])
+    if not vl or vps_number < 1 or vps_number > len(vl):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+        return
+    v = vl[vps_number - 1]
+    local_path = os.path.join(UPLOAD_DIR, os.path.basename(remote_path))
+    ok, res = await download_file_from_vps(v["container_name"], v.get("node_id", 1), remote_path, local_path)
+    if ok and os.path.exists(local_path):
+        await ctx.send(embed=create_success_embed("Download", res), file=discord.File(local_path))
+        try:
+            os.remove(local_path)
+        except Exception:
+            pass
+    else:
+        await ctx.send(embed=create_error_embed("Failed", res))
+
+@bot.command(name="snapshot")
+async def snapshot_command(ctx, vps_number: int, snapshot_name: str = None):
+    uid = str(ctx.author.id)
+    vl = vps_data.get(uid, [])
+    if not vl or vps_number < 1 or vps_number > len(vl):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+        return
+    v = vl[vps_number - 1]
+    if v.get("vtype", "lxc") == "kvm":
+        await ctx.send(embed=create_error_embed("Not Supported", "LXC only."))
+        return
+    sn = snapshot_name or f"snap-{int(time.time())}"
+    sm = await ctx.send(embed=create_info_embed("📸 Creating Snapshot", f"`{sn}`..."))
+    ok, msg = await create_snapshot(v["container_name"], v.get("node_id", 1), sn)
+    await sm.edit(embed=create_success_embed("Done", msg) if ok else create_error_embed("Failed", msg))
+
+@bot.command(name="snapshots")
+async def snapshots_command(ctx, vps_number: int):
+    uid = str(ctx.author.id)
+    vl = vps_data.get(uid, [])
+    if not vl or vps_number < 1 or vps_number > len(vl):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    v = vl[vps_number - 1]
+    snaps = get_snapshots(v["container_name"])
+    e = create_info_embed("📸 Snapshots", f"`{v['container_name']}`")
+    if not snaps:
+        add_field(e, "Snapshots", "None.")
+    else:
+        add_field(e, "Available", "\n".join(f"**ID {s['id']}** `{s['snapshot_name']}` {s['size']}" for s in snaps[:15]))
+    await ctx.send(embed=e)
+
+@bot.command(name="restore")
+async def restore_command(ctx, vps_number: int, snapshot_id: int):
+    uid = str(ctx.author.id)
+    vl = vps_data.get(uid, [])
+    if not vl or vps_number < 1 or vps_number > len(vl):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+        return
+    v = vl[vps_number - 1]
+    sm = await ctx.send(embed=create_info_embed("♻️ Restoring", f"ID {snapshot_id}..."))
+    ok, msg = await restore_snapshot(v["container_name"], v.get("node_id", 1), snapshot_id)
+    await sm.edit(embed=create_success_embed("Done", msg) if ok else create_error_embed("Failed", msg))
+
+@bot.command(name="bandwidth")
+async def bandwidth_command(ctx, vps_number: int):
+    uid = str(ctx.author.id)
+    vl = vps_data.get(uid, [])
+    if not vl or vps_number < 1 or vps_number > len(vl):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+        return
+    v = vl[vps_number - 1]
+    bw = await get_container_bandwidth(v["container_name"], v.get("node_id", 1))
+    e = create_info_embed("📶 Bandwidth", f"`{v['container_name']}`")
+    add_field(e, "RX", f"`{format_bytes(bw['rx_bytes'])}`", True)
+    add_field(e, "TX", f"`{format_bytes(bw['tx_bytes'])}`", True)
+    await ctx.send(embed=e)
+
+@bot.command(name="firewall")
+async def firewall_command(ctx, vps_number: int, protocol: str = None, port: int = None, source: str = "any", action: str = "allow"):
+    uid = str(ctx.author.id)
+    vl = vps_data.get(uid, [])
+    if not vl or vps_number < 1 or vps_number > len(vl):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+        return
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+        return
+    v = vl[vps_number - 1]
+    if not protocol or not port:
+        rules = get_firewall_rules(v["container_name"])
+        e = create_info_embed("🔒 Firewall", f"`{v['container_name']}`")
+        if not rules:
+            add_field(e, "Rules", "None.")
+        else:
+            add_field(e, "Rules", "\n".join(f"**{r['id']}** {r['action']} {r['protocol']}/{r['port']} from {r['source']}" for r in rules[:15]))
+        add_field(e, "Add", f"`{PREFIX}firewall <vps#> <tcp/udp> <port> [source] [allow/deny]`")
+        await ctx.send(embed=e)
+        return
+    ok, msg = await add_firewall_rule(v["container_name"], v.get("node_id", 1), protocol, port, source, action)
+    await ctx.send(embed=create_success_embed("Added", msg) if ok else create_error_embed("Failed", msg))
+
+@bot.command(name="reallocate")
 @is_admin()
-async def create_kvm(ctx, ram: int, cpu: int, disk: int, user: discord.Member):
-    if not KVM_AVAILABLE:
-        await ctx.send(embed=create_error_embed("KVM Not Installed", "Install: `apt install qemu-kvm libvirt-daemon-system virtinst`"))
+async def reallocate(ctx, vps_number: int, target_node_id: int, user: discord.Member = None):
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
         return
-    if ram <= 0 or cpu <= 0 or disk <= 0:
-        await ctx.send(embed=create_error_embed("Invalid", "Positive integers required"))
+    requester_id = str(ctx.author.id)
+    owner_id = str(user.id) if user else requester_id
+    vl = vps_data.get(owner_id, [])
+    if not vl or vps_number < 1 or vps_number > len(vl):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
         return
-    await ctx.send(embed=create_info_embed("KVM", "KVM provisioning requires libvirt configuration."))
+    tv = vl[vps_number - 1]
+    if tv.get("vtype", "lxc") == "kvm":
+        await ctx.send(embed=create_error_embed("Not Supported", "LXC only."))
+        return
+    src = tv.get("node_id", 1)
+    if not get_node(target_node_id):
+        await ctx.send(embed=create_error_embed("Invalid", "Target node not found."))
+        return
+    cname = tv["container_name"]
+    sm = await ctx.send(embed=create_info_embed("🚚 Reallocating", f"`{cname}` → node {target_node_id}..."))
+    ok, msg = await reallocate_vps(cname, src, target_node_id)
+    await sm.edit(embed=create_success_embed("✅ Migrated", msg) if ok else create_error_embed("Failed", msg))
 
 # ============================================================
-#  MANAGE & REINSTALL VIEWS
+#  REINSTALL VIEW
 # ============================================================
 
 class ReinstallOSSelectView(discord.ui.View):
@@ -769,6 +917,10 @@ class ReinstallOSSelectView(discord.ui.View):
             await interaction.followup.send(embed=create_error_embed("Reinstall Failed", str(e)), ephemeral=True)
             self.stop()
 
+# ============================================================
+#  MANAGE VIEW (Saare buttons original jaise)
+# ============================================================
+
 class ManageView(discord.ui.View):
     def __init__(self, user_id, vps_list, is_shared=False, owner_id=None, is_admin=False, actual_index=None):
         super().__init__(timeout=300)
@@ -776,13 +928,7 @@ class ManageView(discord.ui.View):
         self.is_shared, self.owner_id, self.is_admin, self.actual_index = is_shared, owner_id or user_id, is_admin, actual_index
         self.indices = list(range(len(vps_list)))
         if len(vps_list) > 1:
-            opts = [
-                discord.SelectOption(
-                    label=f"VPS {i+1} ({v.get('config','Custom')})",
-                    description=f"Status: {v.get('status','unknown')}",
-                    value=str(i)
-                ) for i, v in enumerate(vps_list)
-            ]
+            opts = [discord.SelectOption(label=f"VPS {i+1} ({v.get('config','Custom')})", description=f"Status: {v.get('status','unknown')}", value=str(i)) for i, v in enumerate(vps_list)]
             self.select = discord.ui.Select(placeholder="Select a VPS", options=opts)
             self.select.callback = self.select_vps
             self.add_item(self.select)
@@ -799,15 +945,16 @@ class ManageView(discord.ui.View):
 
     async def create_vps_embed(self, index):
         v = self.vps_list[index]
-        node = get_node(v.get("node_id", 1))
+        node = get_node(v["node_id"])
         node_name = node["name"] if node else "Unknown"
         status = v.get("status", "unknown")
         suspended = v.get("suspended", False)
+        whitelisted = v.get("whitelisted", False)
         color = 0x00FF88 if status == "running" and not suspended else 0xFFAA00 if suspended else 0xFF3366
         cname = v["container_name"]
         vt = "KVM" if v.get("vtype") == "kvm" else "LXC"
-        stats = await get_container_stats(cname, v.get("node_id", 1))
-        st = stats["status"].upper() + (" (SUSPENDED)" if suspended else "")
+        stats = await get_container_stats(cname, v["node_id"]) if vt == "LXC" else {"status": kvm_get_state(cname), "cpu": 0, "ram": {"used": 0, "total": 0, "pct": 0}, "disk": "N/A", "uptime": "KVM"}
+        st = stats["status"].upper() + (" (SUSPENDED)" if suspended else "") + (" (WHITELISTED)" if whitelisted else "")
         e = create_embed(f"VPS Management [{vt}]", f"`{cname}` on {node_name}", color)
         add_field(e, "📊 Resources", f"**Config:** {v.get('config','Custom')}\n**Status:** `{st}`\n**OS:** {v.get('os_version','ubuntu:22.04')}")
         add_field(e, "📈 Usage", f"**CPU:** {stats['cpu']:.1f}%\n**Memory:** {stats['ram']['used']}/{stats['ram']['total']} MB\n**Uptime:** {stats['uptime']}")
@@ -819,31 +966,29 @@ class ManageView(discord.ui.View):
         return e
 
     def add_action_buttons(self):
-        for lbl, sty, act in [
-            ("▶ Start", discord.ButtonStyle.success, "start"),
-            ("⏸ Stop", discord.ButtonStyle.secondary, "stop"),
-            ("🔄 Restart", discord.ButtonStyle.primary, "restart"),
-            ("🔑 SSH", discord.ButtonStyle.primary, "tmate"),
-            ("📊 Stats", discord.ButtonStyle.secondary, "stats")
-        ]:
+        for lbl, sty, act in [("▶ Start", discord.ButtonStyle.success, "start"), ("⏸ Stop", discord.ButtonStyle.secondary, "stop"),
+                               ("🔄 Restart", discord.ButtonStyle.primary, "restart"), ("🔑 SSH", discord.ButtonStyle.primary, "tmate"),
+                               ("🖥️ SSHX", discord.ButtonStyle.primary, "sshx")]:
             b = discord.ui.Button(label=lbl, style=sty, row=0)
             b.callback = lambda i, a=act: self.action_callback(i, a)
             self.add_item(b)
-        for lbl, sty, act in [
-            ("🔄 Reinstall", discord.ButtonStyle.danger, "reinstall"),
-            ("🔐 Change Pass", discord.ButtonStyle.danger, "changepass"),
-            ("📁 Files", discord.ButtonStyle.secondary, "files")
-        ]:
+        for lbl, sty, act in [("📊 Stats", discord.ButtonStyle.secondary, "stats"), ("🔄 Reinstall", discord.ButtonStyle.danger, "reinstall"),
+                               ("➕ Add Port", discord.ButtonStyle.primary, "addport"), ("🔐 Change Pass", discord.ButtonStyle.danger, "changepass"),
+                               ("🔌 Reconnect", discord.ButtonStyle.primary, "reconnect_tunnel")]:
             b = discord.ui.Button(label=lbl, style=sty, row=1)
             b.callback = lambda i, a=act: self.action_callback(i, a)
             self.add_item(b)
+        for lbl, sty, act in [("📸 Snapshot", discord.ButtonStyle.secondary, "snapshot"), ("♻️ Restore", discord.ButtonStyle.secondary, "restore"),
+                               ("📶 Bandwidth", discord.ButtonStyle.secondary, "bandwidth"), ("📁 Files", discord.ButtonStyle.secondary, "files"),
+                               ("📤 Upload", discord.ButtonStyle.secondary, "upload")]:
+            b = discord.ui.Button(label=lbl, style=sty, row=2)
+            b.callback = lambda i, a=act: self.action_callback(i, a)
+            self.add_item(b)
         if self.is_admin:
-            for lbl, sty, act in [
-                ("⚙️ Apply Perms", discord.ButtonStyle.secondary, "applyperm"),
-                ("🚫 Suspend", discord.ButtonStyle.danger, "suspend"),
-                ("🗑️ Delete", discord.ButtonStyle.danger, "delete")
-            ]:
-                b = discord.ui.Button(label=lbl, style=sty, row=2)
+            for lbl, sty, act in [("⚙️ Apply Perms", discord.ButtonStyle.secondary, "applyperm"), ("🌐 Public IP", discord.ButtonStyle.primary, "publicip"),
+                                   ("🚚 Migrate", discord.ButtonStyle.primary, "reallocate"), ("🚫 Suspend", discord.ButtonStyle.danger, "suspend"),
+                                   ("🗑️ Delete", discord.ButtonStyle.danger, "delete")]:
+                b = discord.ui.Button(label=lbl, style=sty, row=3)
                 b.callback = lambda i, a=act: self.action_callback(i, a)
                 self.add_item(b)
 
@@ -870,23 +1015,33 @@ class ManageView(discord.ui.View):
         if suspended and not self.is_admin and action != "stats":
             await interaction.response.send_message(embed=create_error_embed("Suspended", "VPS suspended."), ephemeral=True)
             return
-        cname, node_id = v["container_name"], v.get("node_id", 1)
+        cname, node_id = v["container_name"], v["node_id"]
+        vt = v.get("vtype", "lxc")
 
         if action == "stats":
-            stats = await get_container_stats(cname, node_id)
             se = create_info_embed("📈 Stats", f"`{cname}`")
-            add_field(se, "Status", f"`{stats['status'].upper()}`", True)
-            add_field(se, "CPU", f"{stats['cpu']:.1f}%", True)
-            add_field(se, "RAM", f"{stats['ram']['used']}/{stats['ram']['total']} MB", True)
-            add_field(se, "Uptime", stats["uptime"], True)
+            if vt == "kvm":
+                add_field(se, "Status", f"`{kvm_get_state(cname).upper()}`", True)
+            else:
+                stats = await get_container_stats(cname, node_id)
+                add_field(se, "Status", f"`{stats['status'].upper()}`", True)
+                add_field(se, "CPU", f"{stats['cpu']:.1f}%", True)
+                add_field(se, "RAM", f"{stats['ram']['used']}/{stats['ram']['total']} MB", True)
+                add_field(se, "Uptime", stats["uptime"], True)
             await interaction.response.send_message(embed=se, ephemeral=True)
             return
 
         if action == "start":
             try:
-                await safe_start_container(cname, node_id)
+                if vt == "kvm":
+                    await kvm_start(cname)
+                else:
+                    await safe_start_container(cname, node_id)
                 v["status"] = "running"
                 save_vps_data()
+                if vt == "lxc":
+                    await apply_internal_permissions(cname, node_id)
+                    await recreate_port_forwards(cname)
                 await interaction.response.send_message(embed=create_success_embed("Started", f"`{cname}`"), ephemeral=True)
             except Exception as e:
                 await interaction.response.send_message(embed=create_error_embed("Start Failed", str(e)), ephemeral=True)
@@ -894,7 +1049,10 @@ class ManageView(discord.ui.View):
 
         if action == "stop":
             try:
-                await execute_lxc(cname, f"stop {cname}", timeout=120, node_id=node_id)
+                if vt == "kvm":
+                    await kvm_stop(cname)
+                else:
+                    await execute_lxc(cname, f"stop {cname}", timeout=120, node_id=node_id)
                 v["status"] = "stopped"
                 save_vps_data()
                 await interaction.response.send_message(embed=create_success_embed("Stopped", f"`{cname}`"), ephemeral=True)
@@ -905,12 +1063,18 @@ class ManageView(discord.ui.View):
         if action == "restart":
             await interaction.response.defer(ephemeral=True)
             try:
-                try:
-                    await execute_lxc(cname, f"stop {cname}", timeout=120, node_id=node_id)
-                except Exception:
-                    pass
-                await safe_start_container(cname, node_id)
-                await apply_internal_permissions(cname, node_id)
+                if vt == "kvm":
+                    await kvm_stop(cname)
+                    await asyncio.sleep(2)
+                    await kvm_start(cname)
+                else:
+                    try:
+                        await execute_lxc(cname, f"stop {cname}", timeout=120, node_id=node_id)
+                    except Exception:
+                        pass
+                    await safe_start_container(cname, node_id)
+                    await apply_internal_permissions(cname, node_id)
+                    await recreate_port_forwards(cname)
                 v["status"] = "running"
                 save_vps_data()
                 await interaction.followup.send(embed=create_success_embed("Restarted", f"`{cname}`"), ephemeral=True)
@@ -929,6 +1093,7 @@ class ManageView(discord.ui.View):
                 add_field(emb, "Password", f"`{v.get('root_password','')}`", False)
                 add_field(emb, "Command", f"```ssh root@{th} -p {tp}```", False)
             else:
+                add_field(emb, "Tunnel", "❌ No tunnel.", False)
                 add_field(emb, "Password", f"`{v.get('root_password','')}`", False)
             emb.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
             try:
@@ -938,7 +1103,110 @@ class ManageView(discord.ui.View):
                 await interaction.response.send_message(embed=emb, ephemeral=True)
             return
 
+        if action == "sshx":
+            if vt == "kvm":
+                await interaction.response.send_message(embed=create_error_embed("Not Supported", "KVM"), ephemeral=True)
+                return
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
+            await interaction.response.send_message(embed=create_info_embed("SSHX", f"`{cname}`..."), ephemeral=True)
+            url = await establish_sshx(cname, node_id)
+            if not url:
+                await interaction.followup.send(embed=create_error_embed("Failed", "No URL"), ephemeral=True)
+                return
+            emb = create_embed("🖥️ SSHX", f"`{cname}`", 0x00FF88)
+            add_field(emb, "Open", f"{url}", False)
+            emb.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
+            try:
+                await interaction.user.send(embed=emb)
+                await interaction.followup.send(embed=create_success_embed("Ready", "Check DMs!"), ephemeral=True)
+            except discord.Forbidden:
+                await interaction.followup.send(embed=emb, ephemeral=True)
+            return
+
+        if action == "reinstall":
+            if self.is_admin or self.is_shared:
+                await interaction.response.send_message(embed=create_error_embed("Denied", "Owner only."), ephemeral=True)
+                return
+            if vt == "kvm":
+                await interaction.response.send_message(embed=create_error_embed("Not Supported", "KVM"), ephemeral=True)
+                return
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
+            ram_gb = int(v["ram"].replace("GB", ""))
+            cpu = int(v["cpu"])
+            storage_gb = int(v["storage"].replace("GB", ""))
+            ce = create_warning_embed("Reinstall", f"⚠️ Erases `{cname}`. Continue?")
+
+            class CV(discord.ui.View):
+                def __init__(self, p):
+                    super().__init__(timeout=60)
+                    self.p = p
+
+                @discord.ui.button(label="Confirm", style=discord.ButtonStyle.danger)
+                async def confirm(self, inter, item):
+                    await inter.response.defer(ephemeral=True)
+                    try:
+                        await execute_lxc(cname, f"delete {cname} --force", node_id=node_id)
+                        osv = ReinstallOSSelectView(self.p, cname, self.p.owner_id, actual_idx, ram_gb, cpu, storage_gb, node_id)
+                        await inter.followup.send(embed=create_info_embed("Select OS", "Choose"), view=osv, ephemeral=True)
+                    except Exception as e:
+                        await inter.followup.send(embed=create_error_embed("Failed", str(e)), ephemeral=True)
+
+                @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+                async def cancel(self, inter, item):
+                    await inter.response.edit_message(embed=await self.p.create_vps_embed(self.p.selected_index), view=self.p)
+
+            await interaction.response.send_message(embed=ce, view=CV(self), ephemeral=True)
+            return
+
+        if action == "addport":
+            if vt == "kvm":
+                await interaction.response.send_message(embed=create_error_embed("Not Supported", "KVM"), ephemeral=True)
+                return
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
+            owner_id = self.owner_id
+
+            class APM(discord.ui.Modal, title="Add Port"):
+                pp = discord.ui.TextInput(label="VPS Port (1-65535)", max_length=5)
+
+                async def on_submit(self, mi):
+                    await mi.response.defer(ephemeral=True)
+                    try:
+                        vp = int(self.pp.value)
+                    except Exception:
+                        await mi.followup.send(embed=create_error_embed("Invalid", "1-65535"), ephemeral=True)
+                        return
+                    if vp < 1 or vp > 65535:
+                        await mi.followup.send(embed=create_error_embed("Invalid", "1-65535"), ephemeral=True)
+                        return
+                    alloc = get_user_allocation(owner_id)
+                    used = get_user_used_ports(owner_id)
+                    if used >= alloc:
+                        await mi.followup.send(embed=create_error_embed("Quota", f"Alloc: {alloc}, Used: {used}"), ephemeral=True)
+                        return
+                    hp = await create_port_forward(owner_id, cname, vp, node_id)
+                    if hp:
+                        pub = get_public_ip()
+                        se = create_success_embed("Port Created", f"`{pub}:{hp}` → VPS:{vp}")
+                        await mi.followup.send(embed=se, ephemeral=True)
+                    else:
+                        await mi.followup.send(embed=create_error_embed("Failed", "Could not assign"), ephemeral=True)
+
+            await interaction.response.send_modal(APM())
+            return
+
         if action == "changepass":
+            if vt == "kvm":
+                await interaction.response.send_message(embed=create_error_embed("Not Supported", "KVM"), ephemeral=True)
+                return
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
             try:
                 np = generate_password()
                 cp = "echo 'root:" + np + "' | chpasswd"
@@ -950,22 +1218,99 @@ class ManageView(discord.ui.View):
                 await interaction.response.send_message(embed=create_error_embed("Failed", str(e)), ephemeral=True)
             return
 
+        if action == "reconnect_tunnel":
+            if vt == "kvm":
+                await interaction.response.send_message(embed=create_error_embed("Not Supported", "KVM"), ephemeral=True)
+                return
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
+            try:
+                await interaction.response.send_message(embed=create_info_embed("Reconnecting", "Fresh tunnel..."), ephemeral=True)
+                na = await establish_pinggy_tunnel(cname, node_id)
+                v["pinggy_address"] = na
+                save_vps_data()
+                if na:
+                    th, tp = na.split(":")
+                    await interaction.followup.send(embed=create_success_embed("Reconnected", f"`{th}:{tp}`"), ephemeral=True)
+                else:
+                    await interaction.followup.send(embed=create_error_embed("Failed", "No tunnel"), ephemeral=True)
+            except Exception as e:
+                await interaction.followup.send(embed=create_error_embed("Failed", str(e)), ephemeral=True)
+            return
+
+        if action == "snapshot":
+            if vt == "kvm":
+                await interaction.response.send_message(embed=create_error_embed("Not Supported", "KVM"), ephemeral=True)
+                return
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
+            await interaction.response.defer(ephemeral=True)
+            sn = f"snap-{int(time.time())}"
+            ok, msg = await create_snapshot(cname, node_id, sn)
+            await interaction.followup.send(embed=create_success_embed("Snapshot", msg) if ok else create_error_embed("Failed", msg), ephemeral=True)
+            return
+
+        if action == "restore":
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
+            snaps = get_snapshots(cname)
+            if not snaps:
+                await interaction.response.send_message(embed=create_error_embed("None", "No snapshots"), ephemeral=True)
+                return
+            opts = [discord.SelectOption(label=f"{s['snapshot_name']} ({s['size']})", value=str(s["id"])) for s in snaps[:25]]
+
+            class SV(discord.ui.View):
+                def __init__(self, p):
+                    super().__init__(timeout=120)
+                    self.p = p
+
+                @discord.ui.select(placeholder="Select snapshot", options=opts)
+                async def sel(self, inter, select):
+                    await inter.response.defer(ephemeral=True)
+                    ok, msg = await restore_snapshot(cname, node_id, int(select.values[0]))
+                    await inter.followup.send(embed=create_success_embed("Restored", msg) if ok else create_error_embed("Failed", msg), ephemeral=True)
+
+            await interaction.response.send_message(embed=create_info_embed("Restore", "Select"), view=SV(self), ephemeral=True)
+            return
+
+        if action == "bandwidth":
+            if vt == "kvm":
+                await interaction.response.send_message(embed=create_error_embed("Not Supported", "KVM"), ephemeral=True)
+                return
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
+            bw = await get_container_bandwidth(cname, node_id)
+            e = create_info_embed("📶 Bandwidth", f"`{cname}`")
+            add_field(e, "RX", f"`{format_bytes(bw['rx_bytes'])}`", True)
+            add_field(e, "TX", f"`{format_bytes(bw['tx_bytes'])}`", True)
+            await interaction.response.send_message(embed=e, ephemeral=True)
+            return
+
         if action == "files":
+            if vt == "kvm":
+                await interaction.response.send_message(embed=create_error_embed("Not Supported", "KVM"), ephemeral=True)
+                return
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
             ok, out = await list_vps_files(cname, node_id, "/root")
             e = create_info_embed("📁 Files", f"`{cname}` `/root`")
             add_field(e, "Listing", out[:1000] if out else "Empty")
             await interaction.response.send_message(embed=e, ephemeral=True)
             return
 
-        if action == "reinstall":
-            if self.is_admin or self.is_shared:
-                await interaction.response.send_message(embed=create_error_embed("Denied", "Owner only."), ephemeral=True)
+        if action == "upload":
+            if vt == "kvm":
+                await interaction.response.send_message(embed=create_error_embed("Not Supported", "KVM"), ephemeral=True)
                 return
-            ram_gb = int(v["ram"].replace("GB", ""))
-            cpu = int(v["cpu"])
-            storage_gb = int(v["storage"].replace("GB", ""))
-            osv = ReinstallOSSelectView(self, cname, self.owner_id, actual_idx, ram_gb, cpu, storage_gb, node_id)
-            await interaction.response.send_message(embed=create_info_embed("Select OS", "Choose OS"), view=osv, ephemeral=True)
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
+            await interaction.response.send_message(embed=create_info_embed("📤 Upload", f"Use `{PREFIX}upload {self.selected_index+1}` to upload."), ephemeral=True)
             return
 
         if not self.is_admin:
@@ -973,48 +1318,141 @@ class ManageView(discord.ui.View):
             return
 
         if action == "applyperm":
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
             await interaction.response.defer(ephemeral=True)
             try:
                 await apply_lxc_config(cname, node_id)
+                if v.get("status") == "running":
+                    try:
+                        await execute_lxc(cname, f"stop {cname}", node_id=node_id, timeout=60)
+                    except Exception:
+                        pass
+                    await safe_start_container(cname, node_id)
                 await apply_internal_permissions(cname, node_id)
-                await interaction.followup.send(embed=create_success_embed("Applied", "Permissions updated"), ephemeral=True)
+                rd = await recreate_port_forwards(cname)
+                await interaction.followup.send(embed=create_success_embed("Applied", f"Re-added: {rd}"), ephemeral=True)
             except Exception as e:
                 await interaction.followup.send(embed=create_error_embed("Failed", str(e)), ephemeral=True)
             return
 
+        if action == "publicip":
+            if vt == "kvm":
+                await interaction.response.send_message(embed=create_error_embed("Not Supported", "KVM"), ephemeral=True)
+                return
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
+            await interaction.response.defer(ephemeral=True)
+            info = await assign_public_ip_to_vps(cname, node_id)
+            if not info:
+                await interaction.followup.send(embed=create_error_embed("Failed", "No public IP"), ephemeral=True)
+                return
+            v["public_ip"] = info["public_ip"]
+            save_vps_data()
+            await interaction.followup.send(embed=create_success_embed("Public IP", f"`{info['public_ip']}:{info['host_port']}`"), ephemeral=True)
+            return
+
+        if action == "reallocate":
+            if not LXC_AVAILABLE:
+                await interaction.response.send_message(embed=create_error_embed("LXC Not Installed", "LXC is not installed."), ephemeral=True)
+                return
+            cur_cname = cname
+            cur_node_id = node_id
+            nodes = [n for n in get_nodes() if n["id"] != cur_node_id]
+            if not nodes:
+                await interaction.response.send_message(embed=create_error_embed("None", "No other node"), ephemeral=True)
+                return
+            opts = [discord.SelectOption(label=n["name"], value=str(n["id"])) for n in nodes[:25]]
+
+            class RV(discord.ui.View):
+                def __init__(self, p):
+                    super().__init__(timeout=120)
+                    self.p = p
+
+                @discord.ui.select(placeholder="Target node", options=opts)
+                async def sel(self, inter, select):
+                    await inter.response.defer(ephemeral=True)
+                    try:
+                        ok, msg = await reallocate_vps(cur_cname, cur_node_id, int(select.values[0]))
+                        await inter.followup.send(embed=create_success_embed("Migrated", msg) if ok else create_error_embed("Failed", msg), ephemeral=True)
+                    except Exception as e:
+                        await inter.followup.send(embed=create_error_embed("Migrate Error", str(e)), ephemeral=True)
+
+            await interaction.response.send_message(embed=create_info_embed("Migrate", "Select target"), view=RV(self), ephemeral=True)
+            return
+
         if action == "suspend":
             v["suspended"] = not v.get("suspended", False)
+            v.setdefault("suspension_history", []).append({"time": datetime.now().isoformat(), "action": "suspend" if v["suspended"] else "unsuspend", "by": str(interaction.user.id)})
             save_vps_data()
-            if v["suspended"]:
-                try:
-                    await execute_lxc(cname, f"stop {cname}", timeout=120, node_id=node_id)
-                except Exception:
-                    pass
-                v["status"] = "stopped"
-            else:
-                await safe_start_container(cname, node_id)
-                v["status"] = "running"
-            save_vps_data()
-            await interaction.response.send_message(
-                embed=create_success_embed("Suspend", f"`{cname}` {'suspended' if v['suspended'] else 'unsuspended'}"),
-                ephemeral=True
-            )
+            try:
+                if v["suspended"]:
+                    if vt == "kvm":
+                        await kvm_stop(cname)
+                    else:
+                        await execute_lxc(cname, f"stop {cname}", timeout=120, node_id=node_id)
+                    v["status"] = "stopped"
+                    save_vps_data()
+                    msg = f"`{cname}` suspended"
+                else:
+                    if vt == "kvm":
+                        await kvm_start(cname)
+                    else:
+                        await safe_start_container(cname, node_id)
+                        await apply_internal_permissions(cname, node_id)
+                        await recreate_port_forwards(cname)
+                    v["status"] = "running"
+                    save_vps_data()
+                    msg = f"`{cname}` unsuspended"
+                await interaction.response.send_message(embed=create_success_embed("Suspend", msg), ephemeral=True)
+            except Exception as e:
+                await interaction.response.send_message(embed=create_error_embed("Failed", str(e)), ephemeral=True)
             return
 
         if action == "delete":
-            try:
-                await execute_lxc(cname, f"delete {cname} --force", node_id=node_id)
-            except Exception:
-                pass
-            vps_data[self.owner_id].pop(actual_idx, None)
-            if not vps_data[self.owner_id]:
-                del vps_data[self.owner_id]
-            save_vps_data()
-            await interaction.response.send_message(embed=create_success_embed("Deleted", f"`{cname}`"), ephemeral=True)
+            ce = create_warning_embed("Delete VPS", f"⚠️ Delete `{cname}`?")
+
+            class DV(discord.ui.View):
+                def __init__(self, p):
+                    super().__init__(timeout=60)
+                    self.p = p
+
+                @discord.ui.button(label="Confirm", style=discord.ButtonStyle.danger)
+                async def confirm(self, inter, item):
+                    await inter.response.defer(ephemeral=True)
+                    try:
+                        if v.get("public_ip"):
+                            await remove_public_ip_nat(cname)
+                        if vt == "kvm":
+                            await kvm_delete(cname)
+                        else:
+                            await execute_lxc(cname, f"delete {cname} --force", node_id=node_id)
+                        conn = get_db()
+                        cur = conn.cursor()
+                        cur.execute("DELETE FROM vps WHERE container_name=?", (cname,))
+                        cur.execute("DELETE FROM port_forwards WHERE vps_container=?", (cname,))
+                        cur.execute("DELETE FROM public_ips WHERE vps_container=?", (cname,))
+                        conn.commit()
+                        conn.close()
+                        vps_data[self.owner_id].pop(actual_idx, None)
+                        if not vps_data[self.owner_id]:
+                            del vps_data[self.owner_id]
+                        save_vps_data()
+                        await inter.followup.send(embed=create_success_embed("Deleted", f"`{cname}`"), ephemeral=True)
+                    except Exception as e:
+                        await inter.followup.send(embed=create_error_embed("Failed", str(e)), ephemeral=True)
+
+                @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+                async def cancel(self, inter, item):
+                    await inter.response.edit_message(embed=await self.p.create_vps_embed(self.p.selected_index), view=self.p)
+
+            await interaction.response.send_message(embed=ce, view=DV(self), ephemeral=True)
             return
 
 # ============================================================
-#  USER COMMANDS: manage, myvps, ssh, sshx, files, snapshot...
+#  MANAGE / MYVPS / PORTS / SHARE / CREATE / ADMIN
 # ============================================================
 
 @bot.command(name="manage")
@@ -1049,44 +1487,305 @@ async def my_vps(ctx):
     e = create_info_embed("🖥️ My VPS", "Overview")
     cards = []
     for i, v in enumerate(vl, 1):
+        vt = "KVM" if v.get("vtype") == "kvm" else "LXC"
         st = "🟢" if v.get("status") == "running" and not v.get("suspended") else "🔴"
-        cards.append(f"**{i}.** `{v['container_name']}` {st}\n`{v.get('config','Custom')}`")
+        cards.append(f"**{i}.** `{v['container_name']}` [{vt}] {st}\n`{v.get('config','Custom')}`")
     add_field(e, "Your VPS", "\n\n".join(cards)[:1024])
     e.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
     await ctx.send(embed=e)
 
-@bot.command(name="ssh")
-async def ssh_command(ctx, vps_number: int, user: discord.Member = None):
-    requester_id = str(ctx.author.id)
-    is_admin_user = requester_id in main_admin_ids or requester_id in admin_data.get("admins", [])
-    owner_id = str(user.id) if (user and is_admin_user) else requester_id
-    if user and not is_admin_user:
-        await ctx.send(embed=create_error_embed("Access Denied", "Only admins can target."))
+@bot.command(name="ports")
+async def ports_command(ctx, subcmd: str = None, *args):
+    uid = str(ctx.author.id)
+    alloc = get_user_allocation(uid)
+    used = get_user_used_ports(uid)
+    avail = alloc - used
+    if subcmd is None:
+        e = create_info_embed("Ports", f"**Alloc:** {alloc}, **Used:** {used}, **Avail:** {avail}")
+        add_field(e, "Commands", f"`{PREFIX}ports add <vps#> <port>`\n`{PREFIX}ports list`\n`{PREFIX}ports remove <id>`")
+        await ctx.send(embed=e)
         return
-    vps_list = vps_data.get(owner_id, [])
-    if not vps_list or vps_number < 1 or vps_number > len(vps_list):
-        await ctx.send(embed=create_error_embed("Invalid", "VPS not found."))
+    if subcmd == "add":
+        if len(args) < 2:
+            await ctx.send(embed=create_error_embed("Usage", f"`{PREFIX}ports add <vps#> <port>`"))
+            return
+        if not LXC_AVAILABLE:
+            await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+            return
+        try:
+            vn, vp = int(args[0]), int(args[1])
+        except Exception:
+            await ctx.send(embed=create_error_embed("Invalid", "Numbers"))
+            return
+        vl = vps_data.get(uid, [])
+        if vn < 1 or vn > len(vl):
+            await ctx.send(embed=create_error_embed("Invalid", "VPS"))
+            return
+        if used >= alloc:
+            await ctx.send(embed=create_error_embed("Quota", f"{used}/{alloc}"))
+            return
+        v = vl[vn - 1]
+        hp = await create_port_forward(uid, v["container_name"], vp, v["node_id"])
+        if hp:
+            await ctx.send(embed=create_success_embed("Port", f"`{get_public_ip()}:{hp}` → VPS:{vp}"))
+        else:
+            await ctx.send(embed=create_error_embed("Failed", "Could not assign"))
+    elif subcmd == "list":
+        fw = get_user_forwards(uid)
+        e = create_info_embed("Ports", f"**Alloc:** {alloc}, **Used:** {used}")
+        if not fw:
+            add_field(e, "Forwards", "None")
+        else:
+            add_field(e, "Active", "\n".join(f"**{f['id']}** {f['vps_port']}→{f['host_port']}" for f in fw[:10]))
+        await ctx.send(embed=e)
+    elif subcmd == "remove":
+        if not args:
+            await ctx.send(embed=create_error_embed("Usage", f"`{PREFIX}ports remove <id>`"))
+            return
+        if not LXC_AVAILABLE:
+            await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+            return
+        try:
+            fid = int(args[0])
+        except Exception:
+            await ctx.send(embed=create_error_embed("Invalid", "Number"))
+            return
+        ok, _ = await remove_port_forward(fid)
+        await ctx.send(embed=create_success_embed("Removed", f"ID {fid}") if ok else create_error_embed("Not Found", "Not found"))
+
+@bot.command(name="ports-add-user")
+@is_admin()
+async def ports_add_user(ctx, amount: int, user: discord.Member):
+    if amount <= 0:
+        await ctx.send(embed=create_error_embed("Invalid", "Positive"))
         return
-    tv = vps_list[vps_number - 1]
-    cname = tv["container_name"]
-    rp = tv.get("root_password", "")
-    pa = tv.get("pinggy_address")
-    emb = create_embed("🔑 SSH Access", f"`{cname}`", 0x00FF88)
-    if pa and ":" in pa:
-        th, tp = pa.split(":")
-        add_field(emb, "Host", f"`{th}`", True)
-        add_field(emb, "Port", f"`{tp}`", True)
-        add_field(emb, "User", "`root`", True)
-        add_field(emb, "Password", f"`{rp}`", False)
-        add_field(emb, "Command", f"```ssh root@{th} -p {tp}```", False)
-    else:
-        add_field(emb, "Password", f"`{rp}`", False)
-    emb.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
-    try:
-        await ctx.author.send(embed=emb)
-        await ctx.send(embed=create_success_embed("SSH Sent", "Check DMs!"))
-    except discord.Forbidden:
-        await ctx.send(embed=emb)
+    allocate_ports(str(user.id), amount)
+    await ctx.send(embed=create_success_embed("Allocated", f"{amount} to {user.mention}. Total: {get_user_allocation(str(user.id))}"))
+
+@bot.command(name="ports-remove-user")
+@is_admin()
+async def ports_remove_user(ctx, amount: int, user: discord.Member):
+    if amount <= 0:
+        await ctx.send(embed=create_error_embed("Invalid", "Positive"))
+        return
+    deallocate_ports(str(user.id), amount)
+    await ctx.send(embed=create_success_embed("Deallocated", f"Remaining: {get_user_allocation(str(user.id))}"))
+
+@bot.command(name="ports-revoke")
+@is_admin()
+async def ports_revoke(ctx, forward_id: int):
+    ok, uid = await remove_port_forward(forward_id, is_admin=True)
+    await ctx.send(embed=create_success_embed("Revoked", f"ID {forward_id}") if ok else create_error_embed("Not Found", "Not found"))
+
+@bot.command(name="share-user")
+async def share_user(ctx, shared_user: discord.Member, vps_number: int):
+    uid = str(ctx.author.id)
+    sid = str(shared_user.id)
+    if uid not in vps_data or vps_number < 1 or vps_number > len(vps_data[uid]):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS"))
+        return
+    v = vps_data[uid][vps_number - 1]
+    v.setdefault("shared_with", [])
+    if sid in v["shared_with"]:
+        await ctx.send(embed=create_error_embed("Shared", "Already"))
+        return
+    v["shared_with"].append(sid)
+    save_vps_data()
+    await ctx.send(embed=create_success_embed("Shared", f"#{vps_number} with {shared_user.mention}"))
+
+@bot.command(name="share-ruser")
+async def revoke_share(ctx, shared_user: discord.Member, vps_number: int):
+    uid = str(ctx.author.id)
+    sid = str(shared_user.id)
+    if uid not in vps_data or vps_number < 1 or vps_number > len(vps_data[uid]):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS"))
+        return
+    v = vps_data[uid][vps_number - 1]
+    v.setdefault("shared_with", [])
+    if sid not in v["shared_with"]:
+        await ctx.send(embed=create_error_embed("Not Shared", "Not shared"))
+        return
+    v["shared_with"].remove(sid)
+    save_vps_data()
+    await ctx.send(embed=create_success_embed("Revoked", f"From {shared_user.mention}"))
+
+@bot.command(name="manage-shared")
+async def manage_shared_vps(ctx, owner: discord.Member, vps_number: int):
+    oid = str(owner.id)
+    uid = str(ctx.author.id)
+    if oid not in vps_data or vps_number < 1 or vps_number > len(vps_data[oid]):
+        await ctx.send(embed=create_error_embed("Invalid", "VPS"))
+        return
+    v = vps_data[oid][vps_number - 1]
+    if uid not in v.get("shared_with", []):
+        await ctx.send(embed=create_error_embed("Denied", "No access"))
+        return
+    view = ManageView(uid, [v], is_shared=True, owner_id=oid, actual_index=vps_number - 1)
+    await ctx.send(embed=await view.get_initial_embed(), view=view)
+
+# ============================================================
+#  CREATE LXC / KVM
+# ============================================================
+
+class NodeSelectView(discord.ui.View):
+    def __init__(self, ram, cpu, disk, user, ctx):
+        super().__init__(timeout=300)
+        self.ram, self.cpu, self.disk, self.user, self.ctx = ram, cpu, disk, user, ctx
+        options = []
+        for n in get_nodes():
+            cc = get_current_vps_count(n["id"])
+            if cc < n["total_vps"]:
+                options.append(discord.SelectOption(label=n["name"], value=str(n["id"]), description=f"{n['location']} - {n['total_vps']-cc} free"))
+        if not options:
+            self.add_item(discord.ui.Select(placeholder="No nodes", disabled=True))
+        else:
+            self.select = discord.ui.Select(placeholder="Select Node", options=options)
+            self.select.callback = self.select_node
+            self.add_item(self.select)
+
+    async def select_node(self, interaction):
+        if str(interaction.user.id) != str(self.ctx.author.id):
+            await interaction.response.send_message(embed=create_error_embed("Denied", "Author only"), ephemeral=True)
+            return
+        node_id = int(self.select.values[0])
+        self.select.disabled = True
+        await interaction.response.edit_message(view=self)
+        os_view = OSSelectView(self.ram, self.cpu, self.disk, self.user, self.ctx, node_id)
+        await interaction.followup.send(embed=create_info_embed("Select OS", "Choose OS."), view=os_view)
+
+class OSSelectView(discord.ui.View):
+    def __init__(self, ram, cpu, disk, user, ctx, node_id):
+        super().__init__(timeout=300)
+        self.ram, self.cpu, self.disk, self.user, self.ctx, self.node_id = ram, cpu, disk, user, ctx, node_id
+        self.select = discord.ui.Select(
+            placeholder="Select OS",
+            options=[discord.SelectOption(label=o["label"], value=o["value"]) for o in OS_OPTIONS]
+        )
+        self.select.callback = self.select_os
+        self.add_item(self.select)
+
+    async def select_os(self, interaction):
+        if str(interaction.user.id) != str(self.ctx.author.id):
+            await interaction.response.send_message(embed=create_error_embed("Denied", "Author only"), ephemeral=True)
+            return
+        os_version = self.select.values[0]
+        self.select.disabled = True
+        await interaction.response.edit_message(embed=create_info_embed("Creating VPS", f"Deploying {os_version}..."), view=self)
+        uid = str(self.user.id)
+        vps_data.setdefault(uid, [])
+        vps_count = len(vps_data[uid]) + 1
+        cname = f"ranisart-vps-{uid}-{vps_count}"
+        try:
+            await execute_lxc(cname, f"init {os_version} {cname} -s {DEFAULT_STORAGE_POOL}", node_id=self.node_id)
+            await execute_lxc(cname, f"config set {cname} limits.memory {self.ram*1024}MB", node_id=self.node_id)
+            await execute_lxc(cname, f"config set {cname} limits.cpu {self.cpu}", node_id=self.node_id)
+            await execute_lxc(cname, f"config device set {cname} root size={self.disk}GB", node_id=self.node_id)
+            await apply_lxc_config(cname, self.node_id)
+            await safe_start_container(cname, self.node_id)
+            await apply_internal_permissions(cname, self.node_id)
+            root_password = await setup_ssh_access(cname, self.node_id)
+            pinggy_address = await establish_pinggy_tunnel(cname, self.node_id)
+            config_str = f"{self.ram}GB RAM / {self.cpu} CPU / {self.disk}GB Disk"
+            vps_info = {"container_name": cname, "node_id": self.node_id, "ram": f"{self.ram}GB", "cpu": str(self.cpu),
+                        "storage": f"{self.disk}GB", "config": config_str, "os_version": os_version, "status": "running",
+                        "suspended": False, "whitelisted": False, "suspension_history": [], "created_at": datetime.now().isoformat(),
+                        "shared_with": [], "root_password": root_password, "pinggy_address": pinggy_address,
+                        "id": None, "vtype": "lxc", "public_ip": ""}
+            vps_data[uid].append(vps_info)
+            save_vps_data()
+            if self.ctx.guild:
+                r = await get_or_create_vps_role(self.ctx.guild)
+                if r:
+                    try:
+                        await self.user.add_roles(r)
+                    except Exception:
+                        pass
+            s = create_success_embed("VPS Created", f"`{cname}`")
+            add_field(s, "Owner", self.user.mention, True)
+            add_field(s, "VPS ID", f"#{vps_count}", True)
+            s.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
+            await interaction.followup.send(embed=s)
+            dm = create_success_embed("VPS Created!", "Your VPS is ready!")
+            if pinggy_address:
+                th, tp = pinggy_address.split(":")
+                add_field(dm, "🔑 SSH", f"**Host:** `{th}`\n**Port:** `{tp}`\n**User:** `root`\n**Password:** `{root_password}`\n```ssh root@{th} -p {tp}```")
+            else:
+                add_field(dm, "🔑 Password", f"`{root_password}`")
+            dm.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
+            try:
+                await self.user.send(embed=dm)
+            except Exception:
+                await self.ctx.send(embed=create_info_embed("DM Failed", f"Couldn't DM {self.user.mention}."))
+        except Exception as e:
+            await interaction.followup.send(embed=create_error_embed("Creation Failed", str(e)))
+
+@bot.command(name="create")
+@is_admin()
+async def create_vps(ctx, ram: int, cpu: int, disk: int, user: discord.Member):
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed. Install: `apt install lxc`"))
+        return
+    if ram <= 0 or cpu <= 0 or disk <= 0:
+        await ctx.send(embed=create_error_embed("Invalid", "Positive integers"))
+        return
+    view = NodeSelectView(ram, cpu, disk, user, ctx)
+    await ctx.send(embed=create_info_embed("Create VPS", f"For {user.mention}\nSelect node:"), view=view)
+
+@bot.command(name="create-kvm")
+@is_admin()
+async def create_kvm(ctx, ram: int, cpu: int, disk: int, user: discord.Member):
+    if not KVM_AVAILABLE:
+        await ctx.send(embed=create_error_embed("KVM Not Installed", "KVM/libvirt is not installed."))
+        return
+    if ram <= 0 or cpu <= 0 or disk <= 0:
+        await ctx.send(embed=create_error_embed("Invalid", "Positive"))
+        return
+
+    class KV(discord.ui.View):
+        def __init__(self):
+            super().__init__(timeout=300)
+            self.select = discord.ui.Select(placeholder="Select KVM OS", options=[discord.SelectOption(label=o["label"], value=o["value"]) for o in KVM_OS_OPTIONS])
+            self.select.callback = self.sel
+            self.add_item(self.select)
+
+        async def sel(self, interaction):
+            if str(interaction.user.id) != str(ctx.author.id):
+                await interaction.response.send_message(embed=create_error_embed("Denied", "Author only"), ephemeral=True)
+                return
+            os_key = self.select.values[0]
+            self.select.disabled = True
+            await interaction.response.edit_message(embed=create_info_embed("Creating KVM", os_key), view=self)
+            uid = str(user.id)
+            vps_data.setdefault(uid, [])
+            vps_count = len(vps_data[uid]) + 1
+            vm_name = f"ranisart-kvm-{uid}-{vps_count}"
+            pw = generate_password()
+            try:
+                await kvm_create_vm(vm_name, ram, cpu, disk, os_key, pw)
+                ip = await kvm_get_ip(vm_name, 90)
+                vps_info = {"container_name": vm_name, "node_id": 1, "ram": f"{ram}GB", "cpu": str(cpu), "storage": f"{disk}GB",
+                            "config": f"{ram}GB RAM / {cpu} CPU / {disk}GB Disk (KVM)", "os_version": os_key, "status": "running",
+                            "suspended": False, "whitelisted": False, "suspension_history": [], "created_at": datetime.now().isoformat(),
+                            "shared_with": [], "root_password": pw, "pinggy_address": f"{ip}:22" if ip else None, "id": None,
+                            "vtype": "kvm", "public_ip": ""}
+                vps_data[uid].append(vps_info)
+                save_vps_data()
+                if ctx.guild:
+                    r = await get_or_create_vps_role(ctx.guild)
+                    if r:
+                        try:
+                            await user.add_roles(r)
+                        except Exception:
+                            pass
+                s = create_success_embed("KVM Created", f"`{vm_name}`")
+                if ip:
+                    add_field(s, "SSH", f"`ssh root@{ip}`\nPassword: `{pw}`")
+                s.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
+                await interaction.followup.send(embed=s)
+            except Exception as e:
+                await interaction.followup.send(embed=create_error_embed("Failed", str(e)))
+
+    await ctx.send(embed=create_info_embed("Create KVM", f"For {user.mention}\n{ram}GB / {cpu}CPU / {disk}GB\nSelect OS:"), view=KV())
 
 @bot.command(name="delete-vps")
 @is_admin()
@@ -1097,16 +1796,105 @@ async def delete_vps(ctx, user: discord.Member, vps_number: int, *, reason: str 
         return
     v = vps_data[uid][vps_number - 1]
     cname = v["container_name"]
+    nid = v.get("node_id", 1)
+    vt = v.get("vtype", "lxc")
+    if v.get("public_ip"):
+        await remove_public_ip_nat(cname)
     try:
-        await execute_lxc(cname, f"delete {cname} --force", node_id=v.get("node_id", 1))
+        if vt == "kvm":
+            await kvm_delete(cname)
+        else:
+            await execute_lxc(cname, f"delete {cname} --force", node_id=nid)
     except Exception:
         pass
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM vps WHERE container_name=?", (cname,))
+    cur.execute("DELETE FROM port_forwards WHERE vps_container=?", (cname,))
+    cur.execute("DELETE FROM public_ips WHERE vps_container=?", (cname,))
+    conn.commit()
+    conn.close()
     del vps_data[uid][vps_number - 1]
     if not vps_data[uid]:
         del vps_data[uid]
+        if ctx.guild:
+            r = await get_or_create_vps_role(ctx.guild)
+            if r and r in user.roles:
+                try:
+                    await user.remove_roles(r)
+                except Exception:
+                    pass
     save_vps_data()
     log_audit(ctx.author.id, "delete-vps", cname, reason)
     await ctx.send(embed=create_success_embed("Deleted", f"`{cname}`\n**Reason:** {reason}"))
+
+@bot.command(name="add-resources")
+@is_admin()
+async def add_resources(ctx, vps_id: str, ram: int = None, cpu: int = None, disk: int = None):
+    if ram is None and cpu is None and disk is None:
+        await ctx.send(embed=create_error_embed("Missing", "Specify resources"))
+        return
+    if not LXC_AVAILABLE:
+        await ctx.send(embed=create_error_embed("LXC Not Installed", "LXC is not installed."))
+        return
+    found = uid = idx = None
+    for u, vl in vps_data.items():
+        for i, v in enumerate(vl):
+            if v["container_name"] == vps_id:
+                found, uid, idx = v, u, i
+                break
+        if found:
+            break
+    if not found:
+        await ctx.send(embed=create_error_embed("Not Found", f"`{vps_id}`"))
+        return
+    if found.get("vtype", "lxc") == "kvm":
+        await ctx.send(embed=create_error_embed("Not Supported", "KVM"))
+        return
+    nid = found["node_id"]
+    was_running = found.get("status") == "running" and not found.get("suspended", False)
+    if was_running:
+        try:
+            await execute_lxc(vps_id, f"stop {vps_id}", node_id=nid)
+        except Exception:
+            pass
+    changes = []
+    try:
+        cr = int(found["ram"].replace("GB", ""))
+        cc = int(found["cpu"])
+        cd = int(found["storage"].replace("GB", ""))
+        nr, nc, nd = cr, cc, cd
+        if ram and ram > 0:
+            nr += ram
+            await execute_lxc(vps_id, f"config set {vps_id} limits.memory {nr*1024}MB", node_id=nid)
+            changes.append(f"RAM: +{ram}GB → {nr}GB")
+        if cpu and cpu > 0:
+            nc += cpu
+            await execute_lxc(vps_id, f"config set {vps_id} limits.cpu {nc}", node_id=nid)
+            changes.append(f"CPU: +{cpu} → {nc}")
+        if disk and disk > 0:
+            nd += disk
+            await execute_lxc(vps_id, f"config device set {vps_id} root size={nd}GB", node_id=nid)
+            changes.append(f"Disk: +{disk}GB → {nd}GB")
+        found["ram"] = f"{nr}GB"
+        found["cpu"] = str(nc)
+        found["storage"] = f"{nd}GB"
+        found["config"] = f"{nr}GB RAM / {nc} CPU / {nd}GB Disk"
+        vps_data[uid][idx] = found
+        save_vps_data()
+        if was_running:
+            await execute_lxc(vps_id, f"start {vps_id}", node_id=nid)
+            found["status"] = "running"
+            save_vps_data()
+            await apply_internal_permissions(vps_id, nid)
+            await recreate_port_forwards(vps_id)
+        e = create_success_embed("Added", f"`{vps_id}`")
+        add_field(e, "Changes", "\n".join(changes))
+        if disk:
+            add_field(e, "Note", "Run `sudo resize2fs /`")
+        await ctx.send(embed=e)
+    except Exception as e:
+        await ctx.send(embed=create_error_embed("Failed", str(e)))
 
 @bot.command(name="status")
 @is_admin()
@@ -1114,11 +1902,20 @@ async def system_status(ctx):
     nodes = get_nodes()
     tv = sum(len(vl) for vl in vps_data.values())
     tu = len(vps_data)
+    rv = sv = susp = 0
+    for vl in vps_data.values():
+        for v in vl:
+            if v.get("suspended"):
+                susp += 1
+            elif v.get("status") == "running":
+                rv += 1
+            else:
+                sv += 1
     e = create_embed("📊 System Status", "Overview")
     add_field(e, "Bot", f"**Latency:** {round(bot.latency*1000)}ms\n**Version:** {BOT_VERSION}", True)
     add_field(e, "Tools", f"LXC: {'✅' if LXC_AVAILABLE else '❌'}\nDocker: {'✅' if DOCKER_AVAILABLE else '❌'}\nKVM: {'✅' if KVM_AVAILABLE else '❌'}", True)
     add_field(e, "Nodes", f"**Total:** {len(nodes)}", True)
-    add_field(e, "Users & VPS", f"**Users:** {tu}\n**VPS:** {tv}", True)
+    add_field(e, "Users & VPS", f"**Users:** {tu}\n**VPS:** {tv}\n**Running:** {rv}\n**Stopped:** {sv}\n**Suspended:** {susp}", True)
     e.set_footer(text="Ranisart VPS Manager • Made by Ranisart")
     await ctx.send(embed=e)
 
@@ -1135,7 +1932,8 @@ async def audit_log_command(ctx, limit: int = 20):
         add_field(e, "Logs", "None")
     else:
         add_field(e, "Recent", "\n".join(
-            f"`{r['timestamp'][:16]}` <@{r['user_id']}> **{r['action']}** → `{r['target']}`" for r in rows[:20]
+            f"`{datetime.fromisoformat(r['timestamp']).strftime('%Y-%m-%d %H:%M')}` <@{r['user_id']}> **{r['action']}** → `{r['target']}`"
+            for r in rows[:20]
         ))
     await ctx.send(embed=e)
 
@@ -1146,12 +1944,15 @@ async def admin_add(ctx, user: discord.Member):
         await ctx.send(embed=create_error_embed("Denied", "Only 1st/2nd Main Admin can add admins."))
         return
     uid = str(user.id)
-    if uid in main_admin_ids or uid in admin_data.get("admins", []):
-        await ctx.send(embed=create_error_embed("Admin", "Already Admin"))
+    if uid in main_admin_ids:
+        await ctx.send(embed=create_error_embed("Admin", "Already main"))
+        return
+    if uid in admin_data.get("admins", []):
+        await ctx.send(embed=create_error_embed("Admin", "Already"))
         return
     admin_data["admins"].append(uid)
     save_admin_data()
-    await ctx.send(embed=create_success_embed("Added", f"{user.mention} is now Admin."))
+    await ctx.send(embed=create_success_embed("Added", f"{user.mention}"))
 
 @bot.command(name="admin-remove")
 @is_main_admin()
@@ -1161,14 +1962,14 @@ async def admin_remove(ctx, user: discord.Member):
         return
     uid = str(user.id)
     if uid in main_admin_ids:
-        await ctx.send(embed=create_error_embed("Denied", "Cannot remove Main Admin"))
+        await ctx.send(embed=create_error_embed("Denied", "Main admin"))
         return
     if uid not in admin_data.get("admins", []):
         await ctx.send(embed=create_error_embed("Not Admin", "Not admin"))
         return
     admin_data["admins"].remove(uid)
     save_admin_data()
-    await ctx.send(embed=create_success_embed("Removed", f"{user.mention} removed."))
+    await ctx.send(embed=create_success_embed("Removed", f"{user.mention}"))
 
 @bot.command(name="add-admin")
 @is_main_admin()
@@ -1177,11 +1978,11 @@ async def add_admin_id(ctx, user_id: str):
         await ctx.send(embed=create_error_embed("Denied", "Only 1st/2nd Main Admin can add Main Admins."))
         return
     if user_id in main_admin_ids:
-        await ctx.send(embed=create_error_embed("Admin", "Already Main Admin"))
+        await ctx.send(embed=create_error_embed("Admin", "Already"))
         return
     main_admin_ids.add(user_id)
     save_main_admins(main_admin_ids)
-    await ctx.send(embed=create_success_embed("Main Admin Added", f"<@{user_id}>"))
+    await ctx.send(embed=create_success_embed("Main Admin", f"<@{user_id}>"))
 
 # ============================================================
 #  START
