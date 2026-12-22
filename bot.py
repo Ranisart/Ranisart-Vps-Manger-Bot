@@ -58,18 +58,46 @@ UPLOAD_DIR = "/tmp/ranisart_uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 OS_OPTIONS = [
+    {"label": "Ubuntu 24.04", "value": "ubuntu:24.04"},
     {"label": "Ubuntu 22.04", "value": "ubuntu:22.04"},
     {"label": "Ubuntu 20.04", "value": "ubuntu:20.04"},
     {"label": "Debian 12", "value": "debian:12"},
     {"label": "Debian 11", "value": "debian:11"},
+    {"label": "Debian 10", "value": "debian:10"},
+    {"label": "Alpine 3.20", "value": "alpine:3.20"},
     {"label": "Alpine 3.19", "value": "alpine:3.19"},
+    {"label": "Arch Linux", "value": "archlinux:latest"},
+    {"label": "Kali Linux", "value": "kali:latest"},
+    {"label": "Rocky Linux 9", "value": "rockylinux:9"},
+    {"label": "Rocky Linux 8", "value": "rockylinux:8"},
+    {"label": "AlmaLinux 9", "value": "almalinux:9"},
+    {"label": "AlmaLinux 8", "value": "almalinux:8"},
+    {"label": "CentOS Stream 9", "value": "centos:9"},
+    {"label": "Fedora 40", "value": "fedora:40"},
+    {"label": "Fedora 39", "value": "fedora:39"},
+    {"label": "openSUSE Leap 15.6", "value": "opensuse/leap:15.6"},
+    {"label": "openSUSE Tumbleweed", "value": "opensuse/tumbleweed:latest"},
+    {"label": "Oracle Linux 9", "value": "oracle:9"},
+    {"label": "Amazon Linux 2023", "value": "amazonlinux:2023"},
+    {"label": "Void Linux", "value": "voidlinux:latest"},
+    {"label": "Gentoo", "value": "gentoo:latest"},
+    {"label": "NixOS", "value": "nixos:latest"},
+    {"label": "Linux Mint 22", "value": "linuxmint:22"},
 ]
 
 KVM_OS_OPTIONS = [
+    {"label": "Ubuntu 24.04", "value": "ubuntu24.04"},
     {"label": "Ubuntu 22.04", "value": "ubuntu22.04"},
     {"label": "Ubuntu 20.04", "value": "ubuntu20.04"},
     {"label": "Debian 12", "value": "debian12"},
     {"label": "Debian 11", "value": "debian11"},
+    {"label": "Rocky Linux 9", "value": "rocky9"},
+    {"label": "AlmaLinux 9", "value": "alma9"},
+    {"label": "CentOS Stream 9", "value": "centos9"},
+    {"label": "Fedora 40", "value": "fedora40"},
+    {"label": "openSUSE Leap 15.6", "value": "opensuse15.6"},
+    {"label": "Kali Linux", "value": "kali"},
+    {"label": "Arch Linux", "value": "arch"},
 ]
 
 # ===================== LOGGING =====================
