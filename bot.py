@@ -1,6 +1,6 @@
 # ============================================================
 #  Ranisart VPS Manager — Made by Ranisart
-#  bot.py — v9.1 FINAL (All ManageView buttons + LXC + Docker)
+#  bot.py — v10.0 FINAL (All bugs fixed + LXC + Docker + BOT_PREFIX)
 # ============================================================
 
 import asyncio
@@ -27,7 +27,7 @@ from discord.ext import commands, tasks
 
 # ===================== CONFIG =====================
 BOT_NAME = os.getenv("BOT_NAME", "Ranisart VPS Manager")
-BOT_VERSION = "9.1-FINAL"
+BOT_VERSION = "10.0-FINAL"
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "")
 BOT_PREFIX = os.getenv("BOT_PREFIX", "!")
 
@@ -154,10 +154,13 @@ def auto_setup():
     logger.info("=" * 60)
 
 if __name__ == "__main__":
-    try:
-        auto_setup()
-    except Exception as _e:
-        logger.error(f"auto_setup crashed: {_e}", exc_info=True)
+    if os.getenv("RANISART_AUTO_SETUP", "1") != "0":
+        try:
+            auto_setup()
+        except Exception as _e:
+            logger.error(f"auto_setup crashed: {_e}", exc_info=True)
+    else:
+        logger.info("RANISART_AUTO_SETUP=0 — skipping auto setup")
 
 LXC_AVAILABLE = _AUTO_LXD_OK or _AUTO_LXC_OK
 LXD_AVAILABLE = _AUTO_LXD_OK
@@ -166,31 +169,31 @@ KVM_AVAILABLE = _has("virsh") and _has("virt-install") and _has("qemu-img")
 
 # ===================== OS LISTS =====================
 OS_OPTIONS = [
-    {"label": "Ubuntu 24.04", "value": "images:ubuntu/24.04"},
-    {"label": "Ubuntu 22.04", "value": "images:ubuntu/22.04"},
-    {"label": "Ubuntu 20.04", "value": "images:ubuntu/20.04"},
-    {"label": "Debian 12", "value": "images:debian/12"},
-    {"label": "Debian 11", "value": "images:debian/11"},
-    {"label": "Debian 10", "value": "images:debian/10"},
-    {"label": "Alpine 3.20", "value": "images:alpine/3.20"},
-    {"label": "Alpine 3.19", "value": "images:alpine/3.19"},
-    {"label": "Arch Linux", "value": "images:archlinux"},
-    {"label": "Kali Linux", "value": "images:kali"},
-    {"label": "Rocky Linux 9", "value": "images:rockylinux/9"},
-    {"label": "Rocky Linux 8", "value": "images:rockylinux/8"},
-    {"label": "AlmaLinux 9", "value": "images:almalinux/9"},
-    {"label": "AlmaLinux 8", "value": "images:almalinux/8"},
-    {"label": "CentOS Stream 9", "value": "images:centos/9-Stream"},
-    {"label": "Fedora 40", "value": "images:fedora/40"},
-    {"label": "Fedora 39", "value": "images:fedora/39"},
-    {"label": "openSUSE Leap 15.6", "value": "images:opensuse/15.6"},
-    {"label": "openSUSE Tumbleweed", "value": "images:opensuse/tumbleweed"},
-    {"label": "Oracle Linux 9", "value": "images:oracle/9"},
-    {"label": "Amazon Linux 2023", "value": "images:amazonlinux/2023"},
-    {"label": "Void Linux", "value": "images:voidlinux/current"},
-    {"label": "Gentoo", "value": "images:gentoo/current"},
-    {"label": "NixOS 24.05", "value": "images:nixos/24.05"},
-    {"label": "Linux Mint 22", "value": "images:mint/22"},
+    {"label": "Ubuntu 24.04", "value": "images:ubuntu/24.04", "distro": "ubuntu", "release": "noble"},
+    {"label": "Ubuntu 22.04", "value": "images:ubuntu/22.04", "distro": "ubuntu", "release": "jammy"},
+    {"label": "Ubuntu 20.04", "value": "images:ubuntu/20.04", "distro": "ubuntu", "release": "focal"},
+    {"label": "Debian 12", "value": "images:debian/12", "distro": "debian", "release": "bookworm"},
+    {"label": "Debian 11", "value": "images:debian/11", "distro": "debian", "release": "bullseye"},
+    {"label": "Debian 10", "value": "images:debian/10", "distro": "debian", "release": "buster"},
+    {"label": "Alpine 3.20", "value": "images:alpine/3.20", "distro": "alpine", "release": "3.20"},
+    {"label": "Alpine 3.19", "value": "images:alpine/3.19", "distro": "alpine", "release": "3.19"},
+    {"label": "Arch Linux", "value": "images:archlinux", "distro": "archlinux", "release": "current"},
+    {"label": "Kali Linux", "value": "images:kali", "distro": "kali", "release": "current"},
+    {"label": "Rocky Linux 9", "value": "images:rockylinux/9", "distro": "rockylinux", "release": "9"},
+    {"label": "Rocky Linux 8", "value": "images:rockylinux/8", "distro": "rockylinux", "release": "8"},
+    {"label": "AlmaLinux 9", "value": "images:almalinux/9", "distro": "almalinux", "release": "9"},
+    {"label": "AlmaLinux 8", "value": "images:almalinux/8", "distro": "almalinux", "release": "8"},
+    {"label": "CentOS Stream 9", "value": "images:centos/9-Stream", "distro": "centos", "release": "9-Stream"},
+    {"label": "Fedora 40", "value": "images:fedora/40", "distro": "fedora", "release": "40"},
+    {"label": "Fedora 39", "value": "images:fedora/39", "distro": "fedora", "release": "39"},
+    {"label": "openSUSE Leap 15.6", "value": "images:opensuse/15.6", "distro": "opensuse", "release": "15.6"},
+    {"label": "openSUSE Tumbleweed", "value": "images:opensuse/tumbleweed", "distro": "opensuse", "release": "tumbleweed"},
+    {"label": "Oracle Linux 9", "value": "images:oracle/9", "distro": "oracle", "release": "9"},
+    {"label": "Amazon Linux 2023", "value": "images:amazonlinux/2023", "distro": "amazonlinux", "release": "2023"},
+    {"label": "Void Linux", "value": "images:voidlinux/current", "distro": "voidlinux", "release": "current"},
+    {"label": "Gentoo", "value": "images:gentoo/current", "distro": "gentoo", "release": "current"},
+    {"label": "NixOS 24.05", "value": "images:nixos/24.05", "distro": "nixos", "release": "24.05"},
+    {"label": "Linux Mint 22", "value": "images:mint/22", "distro": "mint", "release": "22"},
 ]
 
 DOCKER_IMAGES = [
@@ -816,34 +819,30 @@ async def _lxd_stats(cname):
 # ===================== PURE LXC BACKEND =====================
 async def _pure_lxc_create(cname, ram, cpu, disk, os_value, node_id=1):
     try:
-        os_map = {
-            "images:ubuntu/24.04": ("ubuntu", "noble"),
-            "images:ubuntu/22.04": ("ubuntu", "jammy"),
-            "images:ubuntu/20.04": ("ubuntu", "focal"),
-            "images:debian/12": ("debian", "bookworm"),
-            "images:debian/11": ("debian", "bullseye"),
-            "images:debian/10": ("debian", "buster"),
-            "images:alpine/3.20": ("alpine", "3.20"),
-            "images:alpine/3.19": ("alpine", "3.19"),
-            "images:archlinux": ("archlinux", ""),
-            "images:rockylinux/9": ("centos", "9"),
-            "images:rockylinux/8": ("centos", "8"),
-            "images:almalinux/9": ("centos", "9"),
-            "images:fedora/40": ("fedora", "40"),
-        }
-        template, release = os_map.get(os_value, ("ubuntu", "jammy"))
-        release = os.getenv("LXC_RELEASE", release)
-        cmd = ["lxc-create", "-n", cname, "-t", template]
-        if release:
-            cmd.extend(["--", "-r", release])
-        rc, out, err = await run_cmd(cmd, timeout=600)
+        # Find distro + release from OS_OPTIONS
+        opt = next((o for o in OS_OPTIONS if o["value"] == os_value), None)
+        if opt and "distro" in opt and "release" in opt:
+            distro, release = opt["distro"], opt["release"]
+        else:
+            # fallback parse
+            distro, release = "ubuntu", "jammy"
+        # Use download template (reliable across LXC versions)
+        cmd = ["lxc-create", "-n", cname, "-t", "download", "--",
+               "-d", distro, "-r", release, "-a", "amd64"]
+        rc, out, err = await run_cmd(cmd, timeout=900)
         if rc != 0:
             return False, f"lxc-create failed: {err or out}"
+        # Write resource limits with cgroup v1/v2 detection
         cfg_path = f"/var/lib/lxc/{cname}/config"
         try:
+            is_v2 = os.path.exists("/sys/fs/cgroup/cgroup.controllers")
             with open(cfg_path, "a") as f:
-                f.write(f"\nlxc.cgroup2.memory.max = {int(ram) * 1024}M\n")
-                f.write(f"lxc.cgroup2.cpu.max = {int(cpu) * 100000} 100000\n")
+                if is_v2:
+                    f.write(f"\nlxc.cgroup2.memory.max = {int(ram) * 1024}M\n")
+                    f.write(f"lxc.cgroup2.cpu.max = {int(cpu) * 100000} 100000\n")
+                else:
+                    f.write(f"\nlxc.cgroup.memory.limit_in_bytes = {int(ram) * 1024 * 1024 * 1024}\n")
+                    f.write(f"lxc.cgroup.cpuset.cpus = 0-{int(cpu)-1}\n")
         except Exception as e:
             logger.warning(f"Config write failed: {e}")
         rc, out, err = await run_cmd(["lxc-start", "-n", cname, "-d"], timeout=60)
@@ -900,6 +899,7 @@ async def _docker_create(cname, ram, cpu, disk, image, password):
         rc, out, err = await run_cmd(["docker", "pull", image], timeout=600)
         if rc != 0:
             return False, f"Image pull failed: {err}"
+        # Use tail -f /dev/null (universal, works on Alpine BusyBox sleep)
         args = [
             "docker", "run", "-d",
             "--name", cname,
@@ -907,13 +907,18 @@ async def _docker_create(cname, ram, cpu, disk, image, password):
             "--cpus", str(int(cpu)),
             "--restart", "unless-stopped",
             "--volume", f"{cname}-root:/var/lib/ranisart",
-            image, "sleep", "infinity"
+            image, "tail", "-f", "/dev/null"
         ]
         rc, out, err = await run_cmd(args, timeout=120)
         if rc != 0:
             return False, f"Container create failed: {err}"
+        # Setup SSH
         setup_cmd = (
             "set +e; "
+            "for i in 1 2 3 4 5; do "
+            "  if command -v apt-get >/dev/null 2>&1 || command -v apk >/dev/null 2>&1 || command -v dnf >/dev/null 2>&1 || command -v yum >/dev/null 2>&1; then break; fi; "
+            "  sleep 1; "
+            "done; "
             "if command -v apt-get >/dev/null 2>&1; then "
             "  apt-get update -y >/dev/null 2>&1; apt-get install -y openssh-server >/dev/null 2>&1; "
             "elif command -v apk >/dev/null 2>&1; then "
@@ -929,7 +934,7 @@ async def _docker_create(cname, ram, cpu, disk, image, password):
             "sed -i 's/^#\\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config 2>/dev/null || true; "
             "command -v sshd >/dev/null && (/usr/sbin/sshd 2>/dev/null || service ssh start 2>/dev/null) || true"
         )
-        await _docker_exec(cname, setup_cmd, timeout=120)
+        await _docker_exec(cname, setup_cmd, timeout=180)
         return True, None
     except Exception as e:
         return False, str(e)
@@ -1202,7 +1207,7 @@ async def on_command_error(ctx, error):
         logger.error(f"Command error: {error}", exc_info=True)
         await ctx.send(embed=create_error_embed("System Error", "Unexpected error. Check logs."))
 
-# ===================== PORTS / FIREWALL / PUBLIC IP =====================
+# ===================== PORTS / FIREWALL =====================
 def get_user_allocation(uid):
     try:
         return int(get_setting(f"ports_alloc_{uid}", "5"))
@@ -1607,6 +1612,12 @@ class OSSelectViewMulti(discord.ui.View):
             if self.backend in ("lxc", "docker"):
                 await _post_create_ssh(self.backend, cname, node_id, password)
             ip = await vps_ip_backend(self.backend, cname, node_id)
+            pinggy = None
+            if self.backend in ("lxc", "docker"):
+                try:
+                    pinggy = await establish_pinggy_tunnel(self.backend, cname, node_id)
+                except Exception:
+                    pinggy = None
             config_str = f"{self.ram}GB RAM / {self.cpu} CPU / {self.disk}GB Disk"
             now = datetime.now()
             expire = now + timedelta(days=30)
@@ -1616,7 +1627,7 @@ class OSSelectViewMulti(discord.ui.View):
                 "config": config_str, "os_version": os_value, "os_label": os_label,
                 "status": "running", "suspended": False, "suspension_history": [],
                 "created_at": now.isoformat(), "expires_at": expire.isoformat(),
-                "shared_with": [], "root_password": password, "pinggy_address": None,
+                "shared_with": [], "root_password": password, "pinggy_address": pinggy,
                 "backend": self.backend, "public_ip": "", "container_ip": ip or ""
             }
             vps_data[uid].append(vps_info)
@@ -1645,6 +1656,10 @@ async def _post_create_ssh(backend, cname, node_id, pw):
     try:
         setup_cmd = (
             "set +e; "
+            "for i in 1 2 3 4 5 6 7 8 9 10; do "
+            "  if command -v apt-get >/dev/null 2>&1 || command -v apk >/dev/null 2>&1 || command -v dnf >/dev/null 2>&1 || command -v yum >/dev/null 2>&1; then break; fi; "
+            "  sleep 2; "
+            "done; "
             "if command -v apt-get >/dev/null 2>&1; then "
             "  apt-get update -y >/dev/null 2>&1; apt-get install -y openssh-server >/dev/null 2>&1; "
             "elif command -v apk >/dev/null 2>&1; then "
@@ -1660,7 +1675,7 @@ async def _post_create_ssh(backend, cname, node_id, pw):
             "sed -i 's/^#\\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config 2>/dev/null || true; "
             "command -v sshd >/dev/null && (/usr/sbin/sshd 2>/dev/null || service ssh start 2>/dev/null) || true"
         )
-        await vps_exec_backend(backend, cname, setup_cmd, node_id, 120)
+        await vps_exec_backend(backend, cname, setup_cmd, node_id, 180)
     except Exception as e:
         logger.warning(f"_post_create_ssh: {e}")
 
@@ -1827,6 +1842,41 @@ async def establish_sshx(backend, cname, node_id=1):
         if m:
             return m.group(0)
     raise Exception("sshx did not print URL")
+
+async def establish_pinggy_tunnel(backend, cname, node_id=1):
+    try:
+        start_cmd = (
+            "set +e; "
+            "command -v ssh >/dev/null 2>&1 || "
+            "(apt-get update -y >/dev/null 2>&1 && apt-get install -y openssh-client >/dev/null 2>&1) || "
+            "(apk add --no-cache openssh-client >/dev/null 2>&1) || "
+            "(yum install -y openssh-clients >/dev/null 2>&1); "
+            "pkill -f 'pinggy|free.pinggy.io' 2>/dev/null; "
+            "rm -f /tmp/pinggy.log; "
+            "nohup ssh -p 443 -o StrictHostKeyChecking=no "
+            "-o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 "
+            "-o ConnectTimeout=15 "
+            "-R0:localhost:22 tcp@free.pinggy.io "
+            ">/tmp/pinggy.log 2>&1 &"
+        )
+        await vps_exec_backend(backend, cname, start_cmd, node_id, 60)
+        for _ in range(35):
+            await asyncio.sleep(1)
+            rc2, log, _ = await vps_exec_backend(backend, cname, "cat /tmp/pinggy.log 2>/dev/null", node_id, 10)
+            if not log:
+                continue
+            for line in log.splitlines():
+                s = line.strip()
+                tokens = re.findall(r"(?:tcp://)?([A-Za-z0-9.-]+\.(?:pinggy-free\.link|pinggy\.io|pinggy\.link|pinggy\.online)):(\d+)", s)
+                if tokens:
+                    return f"{tokens[0][0]}:{tokens[0][1]}"
+                m = re.search(r"tcp://([A-Za-z0-9.-]+):(\d+)", s)
+                if m:
+                    return f"{m.group(1)}:{m.group(2)}"
+        return None
+    except Exception as e:
+        logger.error(f"establish_pinggy_tunnel error: {e}")
+        return None
 
 @bot.command(name="files")
 async def files_command(ctx, vps_number: int, path: str = "/root"):
@@ -2463,7 +2513,7 @@ async def remove_main_admin(ctx, user_id: str):
     log_audit(ctx.author.id, "remove-admin", user_id)
     await ctx.send(embed=create_success_embed("Main Admin Removed", f"`{user_id}`"))
 
-# ===================== MANAGE VIEW (ALL BUTTONS RESTORED) =====================
+# ===================== MANAGE VIEW (ALL BUTTONS) =====================
 class ReinstallOSSelectView(discord.ui.View):
     def __init__(self, parent_view, container_name, owner_id, actual_idx, ram_gb, cpu, storage_gb, node_id, backend):
         super().__init__(timeout=300)
@@ -3041,41 +3091,6 @@ class ManageView(discord.ui.View):
 
             await interaction.response.send_message(embed=ce, view=DV(self), ephemeral=True)
             return
-
-async def establish_pinggy_tunnel(backend, cname, node_id=1):
-    try:
-        start_cmd = (
-            "set +e; "
-            "command -v ssh >/dev/null 2>&1 || "
-            "(apt-get update -y >/dev/null 2>&1 && apt-get install -y openssh-client >/dev/null 2>&1) || "
-            "(apk add --no-cache openssh-client >/dev/null 2>&1) || "
-            "(yum install -y openssh-clients >/dev/null 2>&1); "
-            "pkill -f 'pinggy|free.pinggy.io' 2>/dev/null; "
-            "rm -f /tmp/pinggy.log; "
-            "nohup ssh -p 443 -o StrictHostKeyChecking=no "
-            "-o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 "
-            "-o ConnectTimeout=15 "
-            "-R0:localhost:22 tcp@free.pinggy.io "
-            ">/tmp/pinggy.log 2>&1 &"
-        )
-        await vps_exec_backend(backend, cname, start_cmd, node_id, 60)
-        for _ in range(35):
-            await asyncio.sleep(1)
-            rc2, log, _ = await vps_exec_backend(backend, cname, "cat /tmp/pinggy.log 2>/dev/null", node_id, 10)
-            if not log:
-                continue
-            for line in log.splitlines():
-                s = line.strip()
-                tokens = re.findall(r"(?:tcp://)?([A-Za-z0-9.-]+\.(?:pinggy-free\.link|pinggy\.io|pinggy\.link|pinggy\.online)):(\d+)", s)
-                if tokens:
-                    return f"{tokens[0][0]}:{tokens[0][1]}"
-                m = re.search(r"tcp://([A-Za-z0-9.-]+):(\d+)", s)
-                if m:
-                    return f"{m.group(1)}:{m.group(2)}"
-        return None
-    except Exception as e:
-        logger.error(f"establish_pinggy_tunnel error: {e}")
-        return None
 
 # ===================== NODES =====================
 @bot.command(name="nodes")
