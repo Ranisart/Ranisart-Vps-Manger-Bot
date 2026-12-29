@@ -1,6 +1,6 @@
 # ============================================================
 #  Ranisart VPS Manager — Made by Ranisart
-#  bot.py — v10.0 FINAL (All bugs fixed + LXC + Docker + BOT_PREFIX)
+#  bot.py — v10.0 FINAL (All bugs fixed + LXC + Docker)
 # ============================================================
 
 import asyncio
